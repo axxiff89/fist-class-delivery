@@ -7,7 +7,10 @@ extends RefCounted
 ## was später Rollback-Netcode ermöglicht.
 ##   x = links/rechts, y = Tiefe (Bodenposition), h = Höhe über dem Boden.
 
-enum State { IDLE, WALK, JUMP, ATTACK, AIR_ATTACK, LAND, HITSTUN, LAUNCHED, KNOCKDOWN, GETUP, DEAD }
+enum State {
+	IDLE, WALK, JUMP, ATTACK, AIR_ATTACK, LAND, HITSTUN, LAUNCHED, KNOCKDOWN, GETUP, DEAD,
+	DODGE, GRAB, GRABBED, RECOVER,
+}
 
 ## Wie lange eine Taste gepuffert bleibt (in Frames ohne Hitstop).
 const BUFFER_FRAMES := 8
@@ -21,6 +24,18 @@ const JUGGLE_GRAVITY_PERCENT := 15
 ## Kleiner Hüpfer, wenn ein Ziel in der Luft ohne eigenen Hochwurf getroffen wird.
 const AIR_POP := 2.6
 const GROUND_KNOCKDOWN_POP := 2.2
+
+## Parade: so lange taumelt der Angreifer, so lange ist der Parierende geschützt.
+const PARRY_STAGGER := 50
+const PARRY_INVULN := 24
+const PARRY_HITSTOP := 8
+
+## Griff: maximale Haltedauer, Knie-Stöße bis zum automatischen Wurf.
+const GRAB_HOLD_FRAMES := 120
+const GRAB_MAX_STRIKES := 3
+const GRAB_START_DELAY := 6
+const THROW_RECOVERY := 16
+const GRAB_RELEASE_RECOVERY := 10
 
 var id: int = 0
 ## 0 = Spieler, 1 = Gegner. Treffer nur zwischen verschiedenen Teams.
@@ -40,24 +55,39 @@ var facing: int = 1
 var state: State = State.IDLE
 ## Zähler, dessen Bedeutung vom Zustand abhängt (Restframes).
 var state_timer: int = 0
-## Frames seit Eintritt in den aktuellen Zustand (für Darstellung).
+## Frames seit Eintritt in den aktuellen Zustand.
 var state_age: int = 0
 var hp: int = 100
+var energy: int = 0
+var _energy_timer: int = 0
 
 var attack: AttackData
 var attack_frame: int = 0
-## Ziele, die der laufende Angriff schon getroffen hat.
+## Ziele, die der laufende Angriff (oder dieser Wurfkörper) schon getroffen hat.
 var hit_ids: Array[int] = []
 var air_attack_used: bool = false
 
 var hitstop: int = 0
+## Unverwundbar nach einer Parade.
+var invuln_timer: int = 0
 var juggle: int = 0
 var buffer_attack: int = 0
 var buffer_jump: int = 0
+var buffer_dodge: int = 0
+var buffer_special: int = 0
 var input: int = 0
 var prev_input: int = 0
 ## Von der KI gesetzt: Blickrichtung erzwingen (0 = aus).
 var face_override: int = 0
+
+## Griff
+var grab_target: Fighter
+var grabbed_by: Fighter
+var grab_strikes: int = 0
+var grab_cooldown: int = 0
+## Wurfkörper: Wer geworfen wurde, trifft beim Fliegen eigene Teamkollegen.
+var thrown_attack: AttackData
+var thrown_by: Fighter
 
 var combo_hits: int = 0
 var combo_timer: int = 0
@@ -79,6 +109,7 @@ func _init(p_id: int, p_team: int, p_data: FighterData, p_x: int, p_y: int) -> v
 	x = p_x
 	y = p_y
 	hp = data.max_hp
+	energy = data.max_energy
 	_walk_x = World.fp(data.walk_speed_x)
 	_walk_y = World.fp(data.walk_speed_y)
 	_air_x = World.fp(data.air_speed_x)
@@ -92,8 +123,22 @@ func is_airborne_state() -> bool:
 	return state == State.JUMP or state == State.AIR_ATTACK or state == State.LAUNCHED
 
 
+## Kann von Angriffen getroffen werden (Paraden prüft World vorher extra).
 func is_hittable() -> bool:
-	return state != State.KNOCKDOWN and state != State.GETUP and state != State.DEAD
+	if state == State.KNOCKDOWN or state == State.GETUP or state == State.DEAD:
+		return false
+	if invuln_timer > 0:
+		return false
+	if state == State.DODGE and state_age < data.dodge_invuln_frames:
+		return false
+	if is_attacking() and attack != null and attack_frame < attack.invuln_frames:
+		return false
+	return true
+
+
+## Dash wurde gerade erst gestartet: Ein Treffer jetzt wird zur Parade.
+func is_parrying() -> bool:
+	return state == State.DODGE and state_age < data.parry_window
 
 
 ## Kann gerade selbst handeln (laufen, angreifen).
@@ -107,6 +152,11 @@ func is_attacking() -> bool:
 
 func is_alive() -> bool:
 	return state != State.DEAD
+
+
+## Kann gepackt werden: steht am Boden und greift gerade nicht an.
+func is_grabbable() -> bool:
+	return h == 0 and invuln_timer == 0 and (state == State.IDLE or state == State.WALK or state == State.HITSTUN)
 
 
 ## Hurtbox als [x0, x1, h0, h1] in Subpixeln.
@@ -125,19 +175,30 @@ func hitbox_rect(hb: HitboxData) -> Array[int]:
 
 # --- Simulation -------------------------------------------------------------
 
-func step(world: World) -> void:
+## Tastendrücke erkennen und puffern. Läuft jeden Tick, auch im Hitstop und
+## in Zeitlupen-Ticks, damit keine Eingabe verloren geht.
+func latch_input() -> void:
 	var pressed := input & ~prev_input
 	prev_input = input
 	if pressed & InputBits.ATTACK:
 		buffer_attack = BUFFER_FRAMES
 	if pressed & InputBits.JUMP:
 		buffer_jump = BUFFER_FRAMES
+	if pressed & InputBits.DODGE:
+		buffer_dodge = BUFFER_FRAMES
+	if pressed & InputBits.SPECIAL:
+		buffer_special = BUFFER_FRAMES
 
+
+func step(world: World) -> void:
 	# Im Hitstop steht die Figur komplett still, auch der Puffer altert nicht.
 	if hitstop > 0:
 		hitstop -= 1
 		return
 	was_hit = false
+	if invuln_timer > 0:
+		invuln_timer -= 1
+	_regen_energy()
 
 	if combo_timer > 0:
 		combo_timer -= 1
@@ -147,14 +208,14 @@ func step(world: World) -> void:
 	state_age += 1
 	match state:
 		State.IDLE, State.WALK:
-			_step_ground()
+			_step_ground(world)
 		State.ATTACK:
 			_step_attack()
 		State.JUMP:
 			_step_jump()
 		State.AIR_ATTACK:
 			_step_air_attack()
-		State.LAND:
+		State.LAND, State.RECOVER:
 			_count_down_to_idle()
 		State.HITSTUN:
 			vx = vx * 7 / 8
@@ -174,6 +235,14 @@ func step(world: World) -> void:
 					state_timer = data.getup_frames
 		State.GETUP:
 			_count_down_to_idle()
+		State.DODGE:
+			_step_dodge()
+		State.GRAB:
+			_step_grab(world)
+		State.GRABBED:
+			if grabbed_by == null or grabbed_by.state != State.GRAB or grabbed_by.grab_target != self:
+				grabbed_by = null
+				_set_state(State.IDLE)
 		State.DEAD:
 			pass
 
@@ -181,11 +250,26 @@ func step(world: World) -> void:
 		buffer_attack -= 1
 	if buffer_jump > 0:
 		buffer_jump -= 1
+	if buffer_dodge > 0:
+		buffer_dodge -= 1
+	if buffer_special > 0:
+		buffer_special -= 1
 
-	_apply_motion(world)
+	if state != State.GRABBED:
+		_apply_motion(world)
 
 
-func _step_ground() -> void:
+func _regen_energy() -> void:
+	if energy >= data.max_energy:
+		_energy_timer = 0
+		return
+	_energy_timer += 1
+	if _energy_timer >= data.energy_regen_ticks:
+		_energy_timer = 0
+		energy += 1
+
+
+func _step_ground(world: World) -> void:
 	if face_override != 0:
 		facing = face_override
 	var dx := InputBits.dir_x(input)
@@ -194,12 +278,23 @@ func _step_ground() -> void:
 		buffer_jump = 0
 		_start_jump(dx, dy)
 		return
+	if buffer_dodge > 0 and data.can_dodge:
+		buffer_dodge = 0
+		_start_dodge(dx, dy)
+		return
+	if buffer_special > 0 and _try_special(dx):
+		return
 	if buffer_attack > 0 and data.combo_start:
 		buffer_attack = 0
 		if dx != 0 and face_override == 0:
 			facing = dx
 		start_attack(data.combo_start)
 		return
+	if data.can_grab and dx != 0:
+		var target := world.find_grab_target(self, dx)
+		if target != null:
+			_start_grab(target)
+			return
 	vx = dx * _walk_x
 	vy = dy * _walk_y
 	if dx != 0 and face_override == 0:
@@ -212,12 +307,20 @@ func _step_ground() -> void:
 
 func _step_attack() -> void:
 	attack_frame += 1
-	if attack_frame >= attack.cancel_start and buffer_attack > 0:
-		var follow := _pick_next(attack)
-		if follow:
-			buffer_attack = 0
-			start_attack(follow)
+	if attack_frame >= attack.cancel_start:
+		# Abbrechen in Spezial oder Ausweichen, sonst nächste Combo-Stufe.
+		if buffer_special > 0 and _try_special(0):
 			return
+		if buffer_dodge > 0 and data.can_dodge:
+			buffer_dodge = 0
+			_start_dodge(InputBits.dir_x(input), InputBits.dir_y(input))
+			return
+		if buffer_attack > 0:
+			var follow := _pick_next(attack)
+			if follow:
+				buffer_attack = 0
+				start_attack(follow)
+				return
 	if attack_frame >= attack.total_frames:
 		attack = null
 		_set_state(State.IDLE)
@@ -236,6 +339,19 @@ func _pick_next(current: AttackData) -> AttackData:
 	if forward > 0 and current.next_forward:
 		return current.next_forward
 	return current.next
+
+
+func _try_special(dx: int) -> bool:
+	var sp := data.special
+	if sp == null or energy < sp.energy_cost:
+		return false
+	buffer_special = 0
+	buffer_attack = 0
+	energy -= sp.energy_cost
+	if dx != 0 and face_override == 0:
+		facing = dx
+	start_attack(sp)
+	return true
 
 
 func _step_jump() -> void:
@@ -286,6 +402,165 @@ func _start_jump(dx: int, dy: int) -> void:
 		facing = dx
 
 
+# --- Ausweichen und Parieren ------------------------------------------------
+
+## Dash in Stick-Richtung, ohne Richtung nach hinten. Blickrichtung bleibt.
+func _start_dodge(dx: int, dy: int) -> void:
+	attack = null
+	if dx == 0 and dy == 0:
+		dx = -facing
+	var speed := World.fp(data.dodge_speed)
+	vx = dx * speed
+	vy = dy * speed / 2
+	_set_state(State.DODGE)
+
+
+func _step_dodge() -> void:
+	if state_age >= data.dodge_frames:
+		vx = 0
+		vy = 0
+		_set_state(State.IDLE)
+	elif state_age >= data.dodge_invuln_frames:
+		vx = vx * 3 / 4
+		vy = vy * 3 / 4
+
+
+## Wird von World aufgerufen, wenn dieser Fighter einen Angriff pariert.
+func parry(attacker: Fighter) -> void:
+	_set_state(State.IDLE)
+	vx = 0
+	vy = 0
+	invuln_timer = PARRY_INVULN
+	hitstop = PARRY_HITSTOP
+	facing = 1 if attacker.x >= x else -1
+
+
+## Wird von World aufgerufen, wenn der eigene Angriff pariert wurde.
+func get_parried() -> void:
+	attack = null
+	buffer_attack = 0
+	_release_grab()
+	_set_state(State.HITSTUN)
+	state_timer = PARRY_STAGGER
+	vx = -facing * World.fp(1.0)
+	vy = 0
+	hitstop = PARRY_HITSTOP
+
+
+# --- Greifen und Werfen -----------------------------------------------------
+
+func _start_grab(target: Fighter) -> void:
+	attack = null
+	vx = 0
+	vy = 0
+	facing = 1 if target.x >= x else -1
+	grab_target = target
+	grab_strikes = 0
+	grab_cooldown = GRAB_START_DELAY
+	buffer_attack = 0
+	_set_state(State.GRAB)
+	state_timer = GRAB_HOLD_FRAMES
+	target._get_grabbed(self)
+	_hold_target()
+
+
+func _get_grabbed(by: Fighter) -> void:
+	_release_grab()
+	attack = null
+	grabbed_by = by
+	vx = 0
+	vy = 0
+	vh = 0
+	h = 0
+	buffer_attack = 0
+	buffer_jump = 0
+	facing = -by.facing
+	_set_state(State.GRABBED)
+
+
+func _hold_target() -> void:
+	var t := grab_target
+	var dist := (data.body_width + t.data.body_width) / 2 - 6
+	t.x = x + facing * dist * World.FP
+	t.y = y
+	t.h = 0
+	t.facing = -facing
+
+
+func _step_grab(world: World) -> void:
+	var t := grab_target
+	if t == null or t.state != State.GRABBED or t.grabbed_by != self:
+		grab_target = null
+		_set_state(State.IDLE)
+		return
+	vx = 0
+	vy = 0
+	if grab_cooldown > 0:
+		grab_cooldown -= 1
+	state_timer -= 1
+	if state_timer <= 0:
+		# Gegner reißt sich los.
+		_release_grab()
+		t.vx = facing * World.fp(2.0)
+		t._set_state(State.HITSTUN)
+		t.state_timer = 8
+		_set_state(State.RECOVER)
+		state_timer = GRAB_RELEASE_RECOVERY
+		return
+	if grab_cooldown == 0 and buffer_attack > 0:
+		buffer_attack = 0
+		var forward := InputBits.dir_x(input) * facing
+		if (forward != 0 or grab_strikes >= GRAB_MAX_STRIKES) and data.throw_attack:
+			if forward < 0:
+				facing = -facing  # Wurf nach hinten
+			_throw(world)
+			return
+		if data.grab_strike:
+			_grab_strike(world)
+	_hold_target()
+
+
+func _grab_strike(world: World) -> void:
+	var s := data.grab_strike
+	var t := grab_target
+	t.hp = maxi(0, t.hp - s.damage)
+	t.hitstop = s.hitstop
+	t.was_hit = true
+	hitstop = s.hitstop
+	grab_strikes += 1
+	grab_cooldown = s.total_frames
+	state_age = 0
+	world.register_hit(self, t, s)
+	if t.hp == 0 and data.throw_attack:
+		_throw(world)
+
+
+func _throw(world: World) -> void:
+	var thr := data.throw_attack
+	var t := grab_target
+	grab_target = null
+	t.grabbed_by = null
+	t.x = x + facing * 12 * World.FP
+	t.take_hit(self, thr)
+	t.thrown_attack = thr
+	t.thrown_by = self
+	t.hit_ids.clear()
+	hitstop = thr.hitstop
+	world.register_hit(self, t, thr)
+	_set_state(State.RECOVER)
+	state_timer = THROW_RECOVERY
+
+
+## Lässt einen gepackten Gegner los (z. B. weil man selbst getroffen wird).
+func _release_grab() -> void:
+	if grab_target != null:
+		if grab_target.grabbed_by == self:
+			grab_target.grabbed_by = null
+		grab_target = null
+
+
+# --- Bewegung ---------------------------------------------------------------
+
 func _set_state(s: State) -> void:
 	state = s
 	state_age = 0
@@ -324,19 +599,25 @@ func _on_land() -> void:
 			vx = vx / 2
 			vy = 0
 			juggle = 0
+			thrown_attack = null
+			thrown_by = null
 			_set_state(State.KNOCKDOWN)
 			state_timer = data.knockdown_frames
 
 
-## Wird von World aufgerufen, wenn ein Angriff dieses Ziel trifft.
-func take_hit(attacker: Fighter, a: AttackData) -> void:
+## Wird aufgerufen, wenn ein Angriff dieses Ziel trifft.
+## dir = Richtung des Rückstoßes (0 = Blickrichtung des Angreifers).
+func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
+	if dir == 0:
+		dir = attacker.facing
+	_release_grab()
+	grabbed_by = null
 	hp = maxi(0, hp - a.damage)
 	hitstop = a.hitstop
 	was_hit = true
 	attack = null
 	buffer_attack = 0
 	buffer_jump = 0
-	var dir := attacker.facing
 	facing = -dir
 	var airborne := h > 0 or state == State.LAUNCHED
 	if a.knockdown or airborne or a.knockback_h > 0.0 or hp == 0:
@@ -360,4 +641,6 @@ func take_hit(attacker: Fighter, a: AttackData) -> void:
 
 func checksum_into(acc: PackedInt64Array) -> void:
 	acc.append_array(PackedInt64Array([id, team, x, y, h, vx, vy, vh, facing, state, state_timer, hp,
-		attack_frame, hitstop, juggle, buffer_attack, buffer_jump, combo_hits]))
+		attack_frame, hitstop, juggle, buffer_attack, buffer_jump, buffer_dodge, buffer_special,
+		combo_hits, energy, invuln_timer, grab_strikes, grab_cooldown,
+		grab_target.id if grab_target else 0, 1 if thrown_attack else 0]))

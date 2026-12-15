@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_kckcv"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_wtkq1"]
+
+[sub_resource type="Resource" id="Resource_0k77q"]
+script = ExtResource("1_kckcv")
+frame_start = 6
+frame_end = 14
+offset_x = 22
+offset_h = 20
+width = 40
+height = 44
+depth = 12
+
+[sub_resource type="Resource" id="Resource_vuhoc"]
+script = ExtResource("1_kckcv")
+frame_start = 6
+frame_end = 14
+offset_x = -22
+offset_h = 20
+width = 40
+height = 44
+depth = 12
+
+[resource]
+script = ExtResource("2_wtkq1")
+id = &"hero_special_spin"
+total_frames = 36
+hitboxes = Array[ExtResource("1_kckcv")]([SubResource("Resource_0k77q"), SubResource("Resource_vuhoc")])
+energy_cost = 34
+invuln_frames = 14
+damage = 12
+hitstun = 30
+hitstop = 7
+knockback_x = 4.0
+knockback_h = 5.0
+knockdown = true
+screen_shake = 3
+cancel_start = 99

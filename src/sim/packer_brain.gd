@@ -39,7 +39,7 @@ func think(world: World) -> int:
 		_drop_token(world)
 		return 0
 	# Getroffen oder am Boden: Token abgeben, danach kurz durchatmen.
-	if f.state in [Fighter.State.HITSTUN, Fighter.State.LAUNCHED, Fighter.State.KNOCKDOWN, Fighter.State.GETUP]:
+	if f.state in [Fighter.State.HITSTUN, Fighter.State.LAUNCHED, Fighter.State.KNOCKDOWN, Fighter.State.GETUP, Fighter.State.GRABBED]:
 		if mode == Mode.APPROACH or mode == Mode.STRIKE:
 			_drop_token(world)
 			mode = Mode.RECOVER

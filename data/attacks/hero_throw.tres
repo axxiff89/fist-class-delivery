@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_kibjr"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_o5vwn"]
+
+[resource]
+script = ExtResource("2_o5vwn")
+id = &"hero_throw"
+total_frames = 20
+damage = 10
+hitstun = 30
+hitstop = 6
+knockback_x = 5.5
+knockback_h = 4.5
+knockdown = true
+screen_shake = 3
+cancel_start = 99
