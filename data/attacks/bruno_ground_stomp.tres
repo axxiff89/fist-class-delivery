@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_0jxmw"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_fly4n"]
+
+[sub_resource type="Resource" id="Resource_0jadh"]
+script = ExtResource("1_0jxmw")
+frame_start = 14
+frame_end = 18
+offset_x = 0
+offset_h = 0
+width = 150
+height = 26
+depth = 32
+
+[resource]
+script = ExtResource("2_fly4n")
+id = &"bruno_ground_stomp"
+total_frames = 40
+hitboxes = Array[ExtResource("1_0jxmw")]([SubResource("Resource_0jadh")])
+energy_cost = 34
+invuln_frames = 14
+guard_break = true
+damage = 12
+hitstun = 30
+hitstop = 7
+knockback_x = 3.0
+knockback_h = 5.0
+knockdown = true
+screen_shake = 6
+radial_knockback = true
+cancel_start = 99

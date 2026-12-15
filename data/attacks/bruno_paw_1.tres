@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_q54gq"]
+[ext_resource type="Resource" path="res://data/attacks/bruno_paw_2.tres" id="2_wbsk6"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_dhxv8"]
+
+[sub_resource type="Resource" id="Resource_3kv38"]
+script = ExtResource("1_q54gq")
+frame_start = 5
+frame_end = 8
+offset_x = 28
+offset_h = 48
+width = 40
+height = 26
+depth = 10
+
+[resource]
+script = ExtResource("3_dhxv8")
+id = &"bruno_paw_1"
+total_frames = 20
+hitboxes = Array[ExtResource("1_q54gq")]([SubResource("Resource_3kv38")])
+damage = 7
+hitstun = 22
+hitstop = 6
+knockback_x = 1.5
+move_x = 1.0
+move_frames = 5
+cancel_start = 9
+next = ExtResource("2_wbsk6")

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/dex_super_signature.tres" id="1_s2rw6"]
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="2_m4owb"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_6if4u"]
+
+[sub_resource type="Resource" id="Resource_onnp2"]
+script = ExtResource("2_m4owb")
+frame_start = 4
+frame_end = 72
+offset_x = 10
+offset_h = 0
+width = 50
+height = 80
+depth = 26
+
+[resource]
+script = ExtResource("3_6if4u")
+id = &"dex_super_same_day"
+total_frames = 80
+hitboxes = Array[ExtResource("2_m4owb")]([SubResource("Resource_onnp2")])
+invuln_frames = 80
+guard_break = true
+builds_meter = false
+damage = 3
+hitstun = 50
+hitstop = 2
+knockback_x = 3.0
+screen_shake = 1
+rehit_interval = 5
+move_x = 8.0
+move_frames = 72
+move_zigzag = 3.5
+zigzag_period = 8
+cancel_start = 99
+auto_next = ExtResource("1_s2rw6")

@@ -4,6 +4,8 @@ extends Resource
 ## Werte einer Figur (Held oder Gegner). Geschwindigkeiten in px/Tick.
 
 @export var display_name: String = "Figur"
+## Kurzbeschreibung für die Heldenauswahl.
+@export var tagline: String = ""
 @export var max_hp: int = 100
 
 @export_group("Bewegung")
@@ -31,6 +33,11 @@ extends Resource
 @export var special: AttackData
 ## Super-Angriff (Spezial + Sprung, kostet eine volle Super-Leiste).
 @export var super_attack: AttackData
+## Konter, der nach einer gelungenen Parade sofort folgt (Hildes Stricknadel).
+@export var parry_counter: AttackData
+## Während eigener Angriffe unterbrechen Treffer unter diesem Schaden nicht
+## (0 = aus). Würfe, Hochwürfe und Umwerfer wirken immer.
+@export var attack_armor: int = 0
 ## Zweiter Spezialangriff (Spezial + oben), wird per Level-up freigeschaltet.
 @export var special_up: AttackData
 ## Segmente der Super-Leiste (jedes = ein Super).
@@ -74,6 +81,8 @@ extends Resource
 @export_group("Greifen")
 ## Packt Gegner, in die man hineinläuft.
 @export var can_grab: bool = false
+## Zusätzliche Greifweite in Pixeln (Bruno packt aus der Distanz).
+@export var grab_reach: int = 0
 ## Knie-Stoß im Griff (Angriff ohne Richtung).
 @export var grab_strike: AttackData
 ## Wurf (Angriff + Richtung). Der geworfene Gegner trifft andere Gegner.

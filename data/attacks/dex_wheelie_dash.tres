@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_0fhfe"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_nagf3"]
+
+[sub_resource type="Resource" id="Resource_gb2n3"]
+script = ExtResource("1_0fhfe")
+frame_start = 4
+frame_end = 24
+offset_x = 18
+offset_h = 20
+width = 38
+height = 52
+depth = 12
+
+[resource]
+script = ExtResource("2_nagf3")
+id = &"dex_wheelie_dash"
+total_frames = 34
+hitboxes = Array[ExtResource("1_0fhfe")]([SubResource("Resource_gb2n3")])
+energy_cost = 28
+invuln_frames = 8
+guard_break = true
+damage = 10
+hitstun = 30
+hitstop = 6
+knockback_x = 4.0
+knockback_h = 4.0
+knockdown = true
+screen_shake = 3
+move_x = 7.0
+move_frames = 24
+cancel_start = 99

@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/hilde_super_blankets.tres" id="1_ucqsp"]
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="2_ga6nj"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_ifpqh"]
+
+[sub_resource type="Resource" id="Resource_x2lw6"]
+script = ExtResource("2_ga6nj")
+frame_start = 4
+frame_end = 64
+offset_x = 14
+offset_h = 0
+width = 56
+height = 80
+depth = 22
+
+[resource]
+script = ExtResource("3_ifpqh")
+id = &"hilde_super_coffee_trip"
+total_frames = 70
+hitboxes = Array[ExtResource("2_ga6nj")]([SubResource("Resource_x2lw6")])
+invuln_frames = 70
+guard_break = true
+builds_meter = false
+damage = 3
+hitstun = 50
+hitstop = 2
+knockback_x = 3.0
+screen_shake = 1
+rehit_interval = 6
+move_x = 6.5
+move_frames = 64
+move_zigzag = 2.5
+cancel_start = 99
+auto_next = ExtResource("1_ucqsp")

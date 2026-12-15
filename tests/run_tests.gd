@@ -17,6 +17,9 @@ var drone: FighterData
 var seller: FighterData
 var fritz: Array[FighterData] = []
 var level: LevelData
+var hilde: FighterData
+var bruno: FighterData
+var dex: FighterData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -33,6 +36,9 @@ func _initialize() -> void:
 	fritz.assign([load("res://data/fighters/fritz_1_forklift.tres"),
 		load("res://data/fighters/fritz_2_shelf.tres"), load("res://data/fighters/fritz_3_foot.tres")])
 	level = load("res://data/levels/distribution_center.tres")
+	hilde = load("res://data/fighters/hero_hilde.tres")
+	bruno = load("res://data/fighters/hero_bruno.tres")
+	dex = load("res://data/fighters/hero_dex.tres")
 	var tests := [
 		"test_game_scene_loads",
 		"test_determinism",
@@ -142,6 +148,16 @@ func _initialize() -> void:
 		"test_progress_costume_per_slot",
 		"test_english_texts_complete",
 		"test_language_switch",
+		"test_heroes_are_complete",
+		"test_heroes_play_differently",
+		"test_hilde_counters_after_parry",
+		"test_hilde_scooter_ram_travels",
+		"test_bruno_grabs_from_distance",
+		"test_bruno_armor_during_attacks",
+		"test_bruno_aria_hits_whole_screen",
+		"test_dex_frisbee_hits_and_credits",
+		"test_zigzag_super_changes_depth",
+		"test_heroes_level_deterministic",
 	]
 	for t in tests:
 		_current = t
@@ -1960,11 +1976,14 @@ func test_english_texts_complete() -> void:
 		for m in re.search_all(text):
 			keys.append(m.get_string(1))
 	_check(keys.size() > 40, "Texte gefunden (%d)" % keys.size())
-	keys.append(hero.display_name)
-	for c in hero.costumes:
-		keys.append(c.display_name)
-	for lu in hero.level_ups:
-		keys.append(lu.text)
+	for d in [hero, hilde, bruno, dex]:
+		keys.append(d.display_name)
+		if d.tagline != "":
+			keys.append(d.tagline)
+		for c in d.costumes:
+			keys.append(c.display_name)
+		for lu in d.level_ups:
+			keys.append(lu.text)
 	for sec in level.sections:
 		keys.append(sec.title)
 	for o in level.orders:
@@ -1994,9 +2013,10 @@ func test_menu_flow() -> void:
 	main._on_menu("play")
 	_check(main.screen == main.Screen.LOBBY, "Spielen führt zur Heldenauswahl")
 	main.router.slot_device[0] = InputRouter.KEYBOARD
-	main.menus.lobby_slots[0] = {"costume": 0, "ready": true, "prev": 0}
+	main.menus.lobby_slots[0] = {"hero": 1, "costume": 0, "ready": true, "prev": 0}
 	main._start_game()
 	_check(main.screen == main.Screen.PLAYING and main.world.players[0] != null, "Spiel startet mit Spieler 1")
+	_check(main.world.players[0] != null and main.world.players[0].data.display_name == "Bruno", "Mit dem gewählten Helden")
 	main._pause(true)
 	_check(main.screen == main.Screen.PAUSED, "Pause")
 	var t: int = main.world.tick_count
@@ -2009,3 +2029,169 @@ func test_menu_flow() -> void:
 	_check(main.screen == main.Screen.TITLE and main.world.player_count() == 0, "Zurück zum Titel")
 	main.queue_free()
 	I18n.setup("de")
+
+
+# --- Die drei Helden ------------------------------------------------------------
+
+func _hero_world(d: FighterData) -> World:
+	var w := World.new(42)
+	w.add_player(0, d)
+	return w
+
+
+func test_heroes_are_complete() -> void:
+	for d in [hilde, bruno, dex]:
+		var n: String = d.display_name
+		_check(d.combo_start != null and d.air_attack != null and d.special != null and d.super_attack != null,
+				"%s hat Combo, Luftangriff, Spezial und Super" % n)
+		_check(d.can_dodge and d.can_grab and d.can_coop and d.throw_attack != null, "%s kann ausweichen, greifen, Koop" % n)
+		_check(d.level_ups.size() == 3 and d.costumes.size() == 2, "%s hat 3 Stufen und 2 Kostüme" % n)
+		var up_found := false
+		for lu in d.level_ups:
+			if lu.special_up != null:
+				up_found = true
+		_check(up_found, "%s schaltet einen zweiten Spezial frei" % n)
+		var length := 0
+		var a: AttackData = d.combo_start
+		while a != null and length < 10:
+			length += 1
+			a = a.next
+		_check(length >= 3, "%s: Combo mit mindestens 3 Schlägen (%d)" % [n, length])
+
+
+func test_heroes_play_differently() -> void:
+	_check(hilde.walk_speed_x > dex.walk_speed_x and dex.walk_speed_x > bruno.walk_speed_x, "Hilde schnell, Bruno langsam")
+	_check(bruno.max_hp > dex.max_hp and dex.max_hp > hilde.max_hp, "Bruno hält am meisten aus")
+	_check(bruno.body_height > dex.body_height and dex.body_height > hilde.body_height, "Bruno ist der Größte")
+	_check(hilde.parry_counter != null and bruno.parry_counter == null, "Nur Hilde kontert nach der Parade")
+	_check(bruno.grab_reach > 0 and bruno.attack_armor > 0, "Bruno greift weiter und hat Rüstung")
+
+
+func test_hilde_counters_after_parry() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 40 * FP, p.y)
+	e.facing = -1
+	e.start_attack(packer.combo_start)
+	var hp0 := e.hp
+	var parried := false
+	for i in 80:
+		var bits := 0
+		if not parried and e.attack != null and e.attack_frame == e.attack.first_active_frame() - 2:
+			bits = InputBits.DODGE
+		w.tick([bits, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "parry":
+				parried = true
+	_check(parried, "Hilde pariert")
+	_check(e.hp <= hp0 - hilde.parry_counter.damage, "Stricknadel-Konter trifft automatisch")
+
+
+func test_hilde_scooter_ram_travels() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	p.energy = 100
+	var x0 := p.x
+	var e := _dummy(w, p.x + 120 * FP, p.y)
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_run(w, 40)
+	_check(p.x - x0 > 100 * FP, "Elektromobil fährt ein gutes Stück (%d px)" % ((p.x - x0) / FP))
+	_check(e.hp < e.data.max_hp and e.state in [Fighter.State.LAUNCHED, Fighter.State.KNOCKDOWN], "und fährt Gegner um")
+
+
+func test_bruno_grabs_from_distance() -> void:
+	var w := _hero_world(bruno)
+	var p := w.players[0]
+	var gap := 20
+	var e := _dummy(w, p.x + ((bruno.body_width + packer.body_width) / 2 + gap) * FP, p.y)
+	w.tick([InputBits.RIGHT, 0, 0, 0])
+	_check(p.state == Fighter.State.GRAB and p.grab_target == e, "Bruno packt aus %d px Abstand" % gap)
+	var w2 := _hero_world(dex)
+	var p2 := w2.players[0]
+	_dummy(w2, p2.x + ((dex.body_width + packer.body_width) / 2 + gap) * FP, p2.y)
+	w2.tick([InputBits.RIGHT, 0, 0, 0])
+	_check(p2.state != Fighter.State.GRAB, "Dex muss näher ran")
+
+
+func test_bruno_armor_during_attacks() -> void:
+	var w := _hero_world(bruno)
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 40 * FP, p.y)
+	w.tick([InputBits.ATTACK, 0, 0, 0])
+	_check(p.state == Fighter.State.ATTACK, "Bruno schlägt zu")
+	var hp0 := p.hp
+	p.take_hit(e, packer.combo_start, -1)
+	_check(p.hp < hp0 and p.state == Fighter.State.ATTACK, "Leichter Treffer unterbricht Bruno nicht")
+	var w2 := _hero_world(dex)
+	var p2 := w2.players[0]
+	w2.tick([InputBits.ATTACK, 0, 0, 0])
+	p2.take_hit(e, packer.combo_start, -1)
+	_check(p2.state == Fighter.State.HITSTUN, "Dex wird unterbrochen")
+
+
+func test_bruno_aria_hits_whole_screen() -> void:
+	var w := _hero_world(bruno)
+	var p := w.players[0]
+	var near := _dummy(w, p.x + 60 * FP, p.y)
+	var far := _dummy(w, p.x + 400 * FP, World.FLOOR_MAX_Y)
+	var behind := _dummy(w, p.x - 60 * FP, World.FLOOR_MIN_Y)
+	p.add_meter(Fighter.SUPER_MAX)
+	w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+	_run(w, 60)
+	var all_hit := true
+	for e in [near, far, behind]:
+		if e.hp == e.data.max_hp:
+			all_hit = false
+	_check(all_hit, "Die Arie trifft alle im Bild")
+
+
+func test_dex_frisbee_hits_and_credits() -> void:
+	var prog := Progress.new()
+	prog.hero_xp[Progress.hero_key(dex)] = Progress.LEVEL_XP[2]
+	var w := _hero_world(prog.build_hero(dex))
+	var p := w.players[0]
+	p.energy = 100
+	var e := _dummy(w, p.x + 250 * FP, p.y)
+	e.hp = 5
+	w.tick([InputBits.SPECIAL | InputBits.UP, 0, 0, 0])
+	var flew := false
+	for i in 80:
+		w.tick([0, 0, 0, 0])
+		if not w.projectiles.is_empty() and w.projectiles[0].team == 0:
+			flew = true
+	_check(flew, "Dex wirft ein Paket")
+	_check(e.hp == 0 and w.stats[0].kos == 1, "Paket-Frisbee trifft und zählt als K.o.")
+
+
+func test_zigzag_super_changes_depth() -> void:
+	for d in [hilde, dex]:
+		var w := _hero_world(d)
+		var p := w.players[0]
+		p.y = (World.FLOOR_MIN_Y + World.FLOOR_MAX_Y) / 2
+		p.add_meter(Fighter.SUPER_MAX)
+		w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+		var lo := p.y
+		var hi := p.y
+		for i in 40:
+			w.tick([0, 0, 0, 0])
+			lo = mini(lo, p.y)
+			hi = maxi(hi, p.y)
+		_check(hi - lo >= 20 * FP, "%s: Super fährt im Zickzack (%d px)" % [d.display_name, (hi - lo) / FP])
+
+
+func test_heroes_level_deterministic() -> void:
+	var inputs := _scripted_inputs(1500)
+	var sums: Array = []
+	for run in 2:
+		var w := World.new(77)
+		w.wave_enemy = packer
+		w.boss_phases.assign(fritz)
+		w.add_player(0, hilde)
+		w.add_player(1, bruno)
+		w.add_player(2, dex)
+		w.load_level(level)
+		for i in inputs.size():
+			var b: Array = inputs[i]
+			w.tick([b[0], b[1], (b[0] ^ b[1]) & 0x1FF, 0])
+		sums.append(w.checksum())
+	_check(sums[0] == sums[1], "Drei Helden, gleiche Eingaben, gleiches Ergebnis")

@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/hilde_cane_kick.tres" id="1_4c0gu"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_bag_1.tres" id="2_m8xir"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="3_4hr0p"]
+[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="4_uohbh"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="5_14fsk"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_bag_propeller.tres" id="6_6fcvo"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_needle_counter.tres" id="7_3ufo0"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="8_j0uuo"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_scooter_ram.tres" id="9_07mks"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_super_coffee_trip.tres" id="10_lkoep"]
+[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="11_ttiaa"]
+[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="12_c60lf"]
+
+[sub_resource type="Resource" id="Resource_p5lhj"]
+script = ExtResource("3_4hr0p")
+id = &"rallye"
+display_name = "Rallye-Overall"
+price = 60
+color = Color(0.8509804, 0.27058825, 0.22745098, 1)
+
+[sub_resource type="Resource" id="Resource_4t7kr"]
+script = ExtResource("3_4hr0p")
+id = &"sonntag"
+display_name = "Sonntagsstaat"
+price = 120
+color = Color(0.8901961, 0.78431374, 0.41568628, 1)
+
+[sub_resource type="Resource" id="Resource_g8xx6"]
+script = ExtResource("5_14fsk")
+text = "+20 Lebensenergie"
+max_hp_bonus = 20
+
+[sub_resource type="Resource" id="Resource_n3vvy"]
+script = ExtResource("5_14fsk")
+level = 3
+text = "Neuer Move: Handtaschen-Propeller (Spezial + oben)"
+special_up = ExtResource("6_6fcvo")
+
+[sub_resource type="Resource" id="Resource_c638v"]
+script = ExtResource("5_14fsk")
+level = 4
+text = "Zweites Segment der Super-Leiste"
+super_segments = 2
+
+[resource]
+script = ExtResource("8_j0uuo")
+display_name = "Oma Hilde"
+tagline = "Schnell und technisch"
+max_hp = 90
+walk_speed_x = 2.5
+walk_speed_y = 1.5
+air_speed_x = 2.6
+jump_velocity = 7.2
+gravity = 0.44
+body_width = 24
+body_height = 80
+color = Color(0.8156863, 0.49803922, 0.627451, 1)
+combo_start = ExtResource("2_m8xir")
+air_attack = ExtResource("1_4c0gu")
+special = ExtResource("9_07mks")
+super_attack = ExtResource("10_lkoep")
+parry_counter = ExtResource("7_3ufo0")
+level_ups = Array[ExtResource("5_14fsk")]([SubResource("Resource_g8xx6"), SubResource("Resource_n3vvy"), SubResource("Resource_c638v")])
+costumes = Array[ExtResource("3_4hr0p")]([SubResource("Resource_p5lhj"), SubResource("Resource_4t7kr")])
+can_coop = true
+team_throw_attack = ExtResource("11_ttiaa")
+can_dodge = true
+can_grab = true
+grab_strike = ExtResource("4_uohbh")
+throw_attack = ExtResource("12_c60lf")
+look = &"hilde"

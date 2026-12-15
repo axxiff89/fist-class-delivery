@@ -469,6 +469,9 @@ func _step_attack(world: World) -> void:
 	var moving := attack_frame >= attack.move_start and attack_frame < attack.move_frames
 	vx = facing * World.fp(attack.move_x) if moving else 0
 	vy = 0
+	if moving and attack.move_zigzag != 0.0:
+		var leg := (attack_frame / maxi(attack.zigzag_period, 1)) % 2
+		vy = World.fp(attack.move_zigzag) * (1 if leg == 0 else -1)
 
 
 func _pick_next(current: AttackData) -> AttackData:
@@ -593,6 +596,8 @@ func parry(attacker: Fighter) -> void:
 	hitstop = PARRY_HITSTOP
 	facing = 1 if attacker.x >= x else -1
 	add_meter(PARRY_METER)
+	if data.parry_counter != null:
+		start_attack(data.parry_counter)
 
 
 ## Wird von World aufgerufen, wenn der eigene Angriff pariert wurde.
@@ -973,6 +978,10 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	# Schwergewicht (Boss): nur Schaden, keine Trefferreaktion. Erst der
 	# letzte Treffer wirft ihn um.
 	if data.heavy and hp > 0:
+		return
+	# Rüstung während eigener Angriffe (Bruno): leichte Treffer prallen ab.
+	if data.attack_armor > 0 and is_attacking() and h == 0 and hp > 0 and not a.knockdown \
+			and a.knockback_h <= 0.0 and a.damage < data.attack_armor:
 		return
 	# Premium-Panzerung: leichte Treffer am Boden unterbrechen nicht.
 	if buff_timer > 0 and h == 0 and hp > 0 and not a.knockdown and a.knockback_h <= 0.0 \

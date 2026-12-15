@@ -14,8 +14,9 @@ const PANEL := Color(0.05, 0.03, 0.1, 0.88)
 const LOBBY_COUNTDOWN := 45
 
 var progress: Progress
-var hero: FighterData
-## Heldenauswahl je Slot: {"costume": int, "ready": bool, "prev": int} oder null.
+## Spielbare Helden (Basisdaten).
+var heroes: Array[FighterData] = []
+## Heldenauswahl je Slot: {"hero": int, "costume": int, "ready": bool, "prev": int} oder null.
 var lobby_slots: Array = [null, null, null, null]
 var lobby_countdown: int = -1
 
@@ -56,15 +57,18 @@ func show_shop() -> void:
 	_label(tr("LADEN"), Vector2(0, 30), 640, 22, YELLOW)
 	_label(tr("Trinkgeld: %d") % progress.tips, Vector2(0, 60), 640, 12, YELLOW)
 	var entries: Array = []
-	for c in hero.costumes:
-		var state: String
-		if not progress.owns_costume(hero, c.id):
-			state = tr("%d Trinkgeld") % c.price
-		elif progress.selected_costume.get(Progress.hero_key(hero), &"") == c.id:
-			state = tr("angezogen")
-		else:
-			state = tr("gekauft")
-		entries.append(["%s: %s (%s)" % [tr(hero.display_name), tr(c.display_name), state], "costume:%s" % c.id])
+	for hi in heroes.size():
+		var hero := heroes[hi]
+		for c in hero.costumes:
+			var state: String
+			if not progress.owns_costume(hero, c.id):
+				state = tr("%d Trinkgeld") % c.price
+			elif progress.selected_costume.get(Progress.hero_key(hero), &"") == c.id:
+				state = tr("angezogen")
+			else:
+				state = tr("gekauft")
+			entries.append(["%s: %s (%s)" % [tr(hero.display_name), tr(c.display_name), state],
+					"costume:%d:%s" % [hi, c.id]])
 	for id in Progress.MODIFIERS:
 		var m: Dictionary = Progress.MODIFIERS[id]
 		var state: String
@@ -74,7 +78,7 @@ func show_shop() -> void:
 			state = tr("an") if id in progress.active_modifiers else tr("aus")
 		entries.append(["%s (%s)" % [tr(m.name), state], "modifier:%s" % id])
 	entries.append([tr("Zurück"), "back"])
-	_buttons(Vector2(150, 90), entries, 340)
+	_buttons(Vector2(150, 80), entries, 340, 3)
 	var hint := tr("Kaufen, anziehen oder ein- und ausschalten: Enter / A")
 	_label(hint, Vector2(0, 300), 640, 9, Color(1, 1, 1, 0.6))
 	for id in Progress.MODIFIERS:
@@ -137,8 +141,8 @@ func hide_all() -> void:
 
 # --- Heldenauswahl ----------------------------------------------------------------
 
-## Kostüm-Auswahl eines Slots: "" (Standard) und alle gekauften Kostüme.
-func costume_options() -> Array[StringName]:
+## Kostüm-Auswahl eines Helden: "" (Standard) und alle gekauften Kostüme.
+func costume_options(hero: FighterData) -> Array[StringName]:
 	var out: Array[StringName] = [&""]
 	for c in hero.costumes:
 		if progress.owns_costume(hero, c.id):
@@ -146,21 +150,32 @@ func costume_options() -> Array[StringName]:
 	return out
 
 
+func lobby_hero(slot: int) -> FighterData:
+	var s = lobby_slots[slot]
+	if s == null:
+		return heroes[slot % heroes.size()]
+	return heroes[s.hero]
+
+
 func lobby_costume(slot: int) -> StringName:
 	var s = lobby_slots[slot]
 	if s == null:
 		return &""
-	var opts := costume_options()
+	var opts := costume_options(lobby_hero(slot))
 	return opts[clampi(s.costume, 0, opts.size() - 1)]
+
+
+func _default_costume(hero: FighterData) -> int:
+	var current: StringName = progress.selected_costume.get(Progress.hero_key(hero), &"")
+	return maxi(costume_options(hero).find(current), 0)
 
 
 ## Ein Tick der Heldenauswahl: Beitreten, Kostüm wählen, bereit melden.
 ## Gibt true zurück, wenn das Spiel starten soll.
 func lobby_tick(router: InputRouter) -> bool:
 	for slot in router.poll_joins():
-		var opts := costume_options()
-		var current: StringName = progress.selected_costume.get(Progress.hero_key(hero), &"")
-		lobby_slots[slot] = {"costume": maxi(opts.find(current), 0), "ready": false, "prev": 0xFFFF}
+		var hi := slot % heroes.size()
+		lobby_slots[slot] = {"hero": hi, "costume": _default_costume(heroes[hi]), "ready": false, "prev": 0xFFFF}
 	var joined := 0
 	var ready := 0
 	for slot in World.MAX_PLAYERS:
@@ -170,7 +185,11 @@ func lobby_tick(router: InputRouter) -> bool:
 		var bits := router.read_device(router.slot_device[slot])
 		var pressed: int = bits & ~s.prev
 		s.prev = bits
-		var n := costume_options().size()
+		if not s.ready and pressed & (InputBits.UP | InputBits.DOWN):
+			var step := -1 if pressed & InputBits.UP else 1
+			s.hero = (s.hero + step + heroes.size()) % heroes.size()
+			s.costume = _default_costume(heroes[s.hero])
+		var n := costume_options(heroes[s.hero]).size()
 		if not s.ready and pressed & InputBits.LEFT:
 			s.costume = (s.costume + n - 1) % n
 		if not s.ready and pressed & InputBits.RIGHT:
@@ -232,16 +251,16 @@ func _button(text: String, act: String) -> Button:
 
 
 ## Senkrechte Knopfliste, der erste bekommt den Fokus.
-func _buttons(pos: Vector2, entries: Array, width: int = 160) -> void:
+func _buttons(pos: Vector2, entries: Array, width: int = 160, gap: int = 6) -> void:
 	var box := VBoxContainer.new()
 	box.position = pos
 	box.size = Vector2(width, 0)
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", gap)
 	_root.add_child(box)
 	var first: Button = null
 	for e in entries:
 		var b := _button(e[0], e[1])
-		b.custom_minimum_size = Vector2(width, 24)
+		b.custom_minimum_size = Vector2(width, 24 if gap >= 6 else 20)
 		box.add_child(b)
 		if first == null:
 			first = b

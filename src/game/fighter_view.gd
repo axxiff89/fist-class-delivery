@@ -25,6 +25,8 @@ func _base_color() -> Color:
 	if fighter.slot >= 0:
 		if fighter.data.costume_color.a > 0.0:
 			return fighter.data.costume_color
+		if fighter.data.look != &"":
+			return fighter.data.color
 		return PLAYER_COLORS[fighter.slot]
 	return fighter.data.color
 
@@ -89,6 +91,8 @@ func _draw() -> void:
 			_draw_shelf(body, f, lift)
 		&"foot":
 			_draw_clipboard(body, f)
+		&"hilde", &"bruno", &"dex":
+			_draw_hero_props(body, f)
 	if f.buff_timer > 0 and f.is_alive():
 		# Goldener Rahmen = Premium-Upgrade
 		var glow := Color("ffd23f") if (f.buff_timer / 6) % 2 == 0 else Color("fff3a0")
@@ -126,7 +130,7 @@ func _draw() -> void:
 	if f.slot >= 0:
 		var font := ThemeDB.fallback_font
 		draw_string(font, Vector2(-8, -lift - bh - 6), "P%d" % (f.slot + 1),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, _base_color())
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PLAYER_COLORS[f.slot])
 
 	if debug_draw:
 		_draw_debug()
@@ -254,6 +258,42 @@ func _draw_grab(body: Rect2, f: Fighter, color: Color) -> void:
 		var knee := Rect2(knee_x, body.position.y + body.size.y * 0.55, 10, 10)
 		draw_rect(knee.grow(1), OUTLINE)
 		draw_rect(knee, color.lightened(0.4))
+
+
+## Erkennungszeichen der Helden, bis es Sprites gibt.
+func _draw_hero_props(body: Rect2, f: Fighter) -> void:
+	var lying := f.state in [Fighter.State.KNOCKDOWN, Fighter.State.DEAD, Fighter.State.LAUNCHED,
+			Fighter.State.DOWNED, Fighter.State.CARRIED]
+	if lying:
+		return
+	var front := body.end.x if f.facing > 0 else body.position.x
+	var cx := body.get_center().x
+	match f.data.look:
+		&"hilde":
+			# Grauer Dutt, Brille, Handtasche
+			draw_rect(Rect2(cx - 6, body.position.y - 6, 12, 8).grow(1), OUTLINE)
+			draw_rect(Rect2(cx - 6, body.position.y - 6, 12, 8), Color("d8d8e0"))
+			draw_rect(Rect2(body.position.x + 3, body.position.y + 1, body.size.x - 6, 4), Color("d8d8e0"))
+			var bag := Rect2(front + (2 if f.facing > 0 else -14), body.position.y + 38, 12, 12)
+			if f.is_attacking():
+				bag.position.x += f.facing * 10
+				bag.position.y -= 6
+			draw_rect(bag.grow(1), OUTLINE)
+			draw_rect(bag, Color("8a3a5a"))
+		&"bruno":
+			# Strickjacke mit Knöpfen, Fell am Kopf
+			var jacket := Rect2(body.position.x + 2, body.position.y + 24, body.size.x - 4, body.size.y - 44)
+			draw_rect(jacket, Color("c2a46a") if f.data.costume_color.a == 0.0 else f.data.costume_color.lightened(0.2))
+			for i in 3:
+				draw_rect(Rect2(cx - 1, jacket.position.y + 8 + i * 12, 3, 3), Color("3b2a20"))
+			draw_rect(Rect2(body.position.x + 3, body.position.y + 1, body.size.x - 6, 5), Color("3b2a20"))
+		&"dex":
+			# Kappe mit Schirm, Kurier-Tasche
+			draw_rect(Rect2(body.position.x + 2, body.position.y - 2, body.size.x - 4, 7), Color("e04848"))
+			var visor_x := body.end.x - 2 if f.facing > 0 else body.position.x - 8
+			draw_rect(Rect2(visor_x, body.position.y + 2, 10, 3), Color("b83030"))
+			draw_rect(Rect2(cx - 2, body.position.y + 22, 4, 30), Color("3b2a20"))
+			draw_rect(Rect2(body.position.x - 2, body.position.y + 48, 14, 12), Color("c8924a"))
 
 
 func _draw_head(body: Rect2, f: Fighter) -> void:

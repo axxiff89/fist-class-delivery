@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_ld3xn"]
+[ext_resource type="Resource" path="res://data/attacks/dex_fin_forward.tres" id="2_s6gf0"]
+[ext_resource type="Resource" path="res://data/attacks/dex_fin_down.tres" id="3_gppns"]
+[ext_resource type="Resource" path="res://data/attacks/dex_fin_up.tres" id="4_enlhk"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="5_j7ekp"]
+
+[sub_resource type="Resource" id="Resource_nuhid"]
+script = ExtResource("1_ld3xn")
+frame_start = 4
+frame_end = 6
+offset_x = 28
+offset_h = 36
+width = 40
+height = 20
+
+[resource]
+script = ExtResource("5_j7ekp")
+id = &"dex_kick_3"
+hitboxes = Array[ExtResource("1_ld3xn")]([SubResource("Resource_nuhid")])
+hitstop = 3
+knockback_x = 0.9
+move_x = 1.0
+move_frames = 3
+cancel_start = 7
+next = ExtResource("2_s6gf0")
+next_up = ExtResource("4_enlhk")
+next_down = ExtResource("3_gppns")

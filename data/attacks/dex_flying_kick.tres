@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_p2rhg"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_xbdfo"]
+
+[sub_resource type="Resource" id="Resource_qb3mk"]
+script = ExtResource("1_p2rhg")
+frame_start = 4
+frame_end = 18
+offset_x = 22
+offset_h = 12
+width = 36
+height = 26
+depth = 10
+
+[resource]
+script = ExtResource("2_xbdfo")
+id = &"dex_flying_kick"
+total_frames = 28
+hitboxes = Array[ExtResource("1_p2rhg")]([SubResource("Resource_qb3mk")])
+is_air = true
+damage = 7
+hitstun = 20
+hitstop = 5
+knockback_x = 3.0
+knockback_h = 2.5
+cancel_start = 99
