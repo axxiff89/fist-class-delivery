@@ -12,6 +12,8 @@ const ATTACK := 16
 const JUMP := 32
 const SPECIAL := 64
 const DODGE := 128
+## Spott bzw. Koop-Taste (High-Five, Teamwurf, Wiederbeleben).
+const TAUNT := 256
 
 
 ## -1 = links, 0 = neutral, 1 = rechts

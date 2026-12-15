@@ -47,6 +47,20 @@ func _init() -> void:
 		"test_back_throw",
 		"test_grab_breaks_free_after_timeout",
 		"test_grab_released_when_holder_is_hit",
+		"test_hits_fill_super_meter",
+		"test_parry_fills_super_meter",
+		"test_super_needs_full_meter",
+		"test_super_rush_multi_hits_and_finishes",
+		"test_special_knocks_back_away_from_attacker",
+		"test_taunt_fills_meter_when_completed",
+		"test_taunt_interrupted_gives_no_taunt_meter",
+		"test_high_five_shares_health",
+		"test_high_five_with_short_delay",
+		"test_team_throw_hits_enemy_and_lands_safely",
+		"test_carried_player_can_jump_off",
+		"test_downed_player_can_be_revived",
+		"test_everyone_down_respawns_all",
+		"test_enemies_ignore_downed_players",
 	]
 	for t in tests:
 		_current = t
@@ -104,8 +118,8 @@ func _scripted_inputs(n: int) -> Array:
 	var held := 0
 	for i in n:
 		if i % 6 == 0:
-			held = rng.next_u32() & 0xFF
-		out.append([held, (held * 3) & 0xFF, 0, 0])
+			held = rng.next_u32() & 0x1FF
+		out.append([held, (held * 3) & 0x1FF, 0, 0])
 	return out
 
 
@@ -594,3 +608,225 @@ func test_grab_released_when_holder_is_hit() -> void:
 	p.take_hit(attacker, packer.combo_start)
 	_run(w, 10)
 	_check(d.state != Fighter.State.GRABBED, "Treffer auf den Halter befreit den Gegner")
+
+
+# --- Super-Leiste und Super -------------------------------------------------
+
+func test_hits_fill_super_meter() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.super_meter = 0
+	var d := _place_in_front(w, p)
+	for i in 160:
+		w.tick([InputBits.ATTACK if i % 4 < 2 else 0, 0, 0, 0])
+		if d.state == Fighter.State.LAUNCHED:
+			break
+	_run(w, 5)
+	var expected := 4 + 4 + 6 + 10
+	_check(p.super_meter == expected, "Leiste füllt sich um den Schaden (%d, war %d)" % [expected, p.super_meter])
+
+
+func test_parry_fills_super_meter() -> void:
+	var r := _dodge_against_punch(_punch_hit_tick() - 2)
+	var p: Fighter = r[1]
+	_check(p.super_meter == Fighter.PARRY_METER, "Parade füllt die Leiste (war %d)" % p.super_meter)
+
+
+func test_super_needs_full_meter() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.super_meter = Fighter.SUPER_MAX - 1
+	w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+	_check(p.state == Fighter.State.IDLE, "Ohne volle Leiste: kein Super, auch kein Sprung oder Spezial")
+	w.tick([0, 0, 0, 0])
+	p.super_meter = Fighter.SUPER_MAX
+	w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+	var started := false
+	for e in w.events:
+		if e.type == "super":
+			started = true
+	_check(p.attack == hero.super_attack, "Volle Leiste: Super startet")
+	_check(started, "Super meldet sich für den Bildschirmeffekt")
+	_check(p.super_meter == 0, "Super verbraucht die Leiste")
+	_check(not p.is_hittable(), "Super ist unverwundbar")
+
+
+func test_super_rush_multi_hits_and_finishes() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := _place_in_front(w, p, 40)
+	d.hp = 200
+	p.super_meter = Fighter.SUPER_MAX
+	w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+	var saw_finish := false
+	for i in 120:
+		w.tick([0, 0, 0, 0])
+		if p.attack == hero.super_attack.auto_next:
+			saw_finish = true
+	_check(200 - d.hp >= 3 * hero.super_attack.damage + hero.super_attack.auto_next.damage,
+			"Sturmlauf trifft mehrfach, dann die Druckwelle (Schaden %d)" % (200 - d.hp))
+	_check(saw_finish, "Druckwelle folgt automatisch")
+	_check(p.super_meter == 0, "Super-Treffer füllen die Leiste nicht wieder")
+
+
+func test_special_knocks_back_away_from_attacker() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var back := _dummy(w, p.x - 24 * FP, p.y)
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	var hit := false
+	for i in 30:
+		w.tick([0, 0, 0, 0])
+		if back.state == Fighter.State.LAUNCHED and back.hitstop == 0:
+			hit = true
+			break
+	_check(hit and back.vx < 0, "Gegner hinten fliegt nach hinten weg")
+
+
+func test_taunt_fills_meter_when_completed() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.super_meter = 0
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_check(p.state == Fighter.State.TAUNT, "Spott startet")
+	_run(w, hero.taunt_frames + 2)
+	_check(p.super_meter == hero.taunt_meter, "Fertiger Spott füllt die Leiste")
+	_check(p.state == Fighter.State.IDLE, "Spott endet")
+
+
+func test_taunt_interrupted_gives_no_taunt_meter() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.super_meter = 0
+	var d := _dummy(w, p.x + 200 * FP, p.y)
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_run(w, 5)
+	p.take_hit(d, packer.combo_start)
+	_run(w, hero.taunt_frames)
+	_check(p.super_meter == packer.combo_start.damage / 2, "Unterbrochener Spott gibt nichts (war %d)" % p.super_meter)
+
+
+# --- Koop -------------------------------------------------------------------
+
+func _two_players() -> Array:
+	var w := World.new(11)
+	var a := w.add_player(0, hero)
+	var b := w.add_player(1, hero)
+	b.y = a.y
+	b.x = a.x + 30 * FP
+	a.facing = 1
+	b.facing = -1
+	return [w, a, b]
+
+
+func test_high_five_shares_health() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	a.hp = 20
+	w.tick([InputBits.TAUNT, InputBits.TAUNT, 0, 0])
+	_check(a.state == Fighter.State.HIGH_FIVE and b.state == Fighter.State.HIGH_FIVE, "Beide klatschen ab")
+	_check(a.hp == 60 and b.hp == 60, "Energie wird geteilt (%d / %d)" % [a.hp, b.hp])
+
+
+func test_high_five_with_short_delay() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	# Partner steht etwas weiter weg, damit der erste Spott ihn nicht hochhebt.
+	b.x = a.x + 60 * FP
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_check(a.state == Fighter.State.TAUNT, "Erster Spieler spottet allein")
+	b.x = a.x + 30 * FP
+	_run(w, 6)
+	w.tick([0, InputBits.TAUNT, 0, 0])
+	_check(a.state == Fighter.State.HIGH_FIVE and b.state == Fighter.State.HIGH_FIVE,
+			"Spott des Partners kurz danach wird zum High-Five")
+
+
+func test_team_throw_hits_enemy_and_lands_safely() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	var enemy := _dummy(w, a.x + 150 * FP, a.y)
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_check(a.state == Fighter.State.TEAM_CARRY and b.state == Fighter.State.CARRIED, "Mitspieler wird hochgehoben")
+	_check(b.h > 50 * FP, "Getragener ist über dem Kopf")
+	_run(w, 3)
+	_press(w, InputBits.ATTACK)
+	_check(b.state == Fighter.State.LAUNCHED and b.vx > 0, "Teamwurf schleudert nach vorne")
+	var landed_safe := false
+	for i in 120:
+		w.tick([0, 0, 0, 0])
+		if b.state == Fighter.State.LAND:
+			landed_safe = true
+			break
+	_check(enemy.hp < enemy.data.max_hp, "Geworfener Mitspieler trifft den Gegner")
+	_check(landed_safe, "Mitspieler landet auf den Füßen")
+	_check(b.hp == b.data.max_hp, "Mitspieler nimmt keinen Schaden")
+
+
+func test_carried_player_can_jump_off() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_run(w, 3)
+	w.tick([0, InputBits.JUMP, 0, 0])
+	_check(b.state == Fighter.State.JUMP, "Getragener springt ab")
+	w.tick([0, 0, 0, 0])
+	_check(a.state == Fighter.State.IDLE, "Träger ist wieder frei")
+
+
+func _knock_out(w: World, f: Fighter) -> void:
+	var d := _dummy(w, f.x + 300 * FP, f.y)
+	f.hp = 1
+	f.take_hit(d, packer.combo_start)
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		if f.state == Fighter.State.DOWNED or f.state == Fighter.State.GETUP:
+			break
+	w.fighters.erase(d)
+
+
+func test_downed_player_can_be_revived() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	_knock_out(w, b)
+	_check(b.state == Fighter.State.DOWNED, "Mitspieler bleibt liegen")
+	_check(not b.is_hittable(), "Liegende können nicht getroffen werden")
+	b.x = a.x + 30 * FP
+	b.y = a.y
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_check(a.state == Fighter.State.REVIVE, "Koop-Taste neben Liegendem belebt wieder")
+	_run(w, hero.revive_frames + 2)
+	_check(b.state == Fighter.State.GETUP or b.state == Fighter.State.IDLE, "Mitspieler steht auf")
+	_check(b.hp == hero.max_hp / 2, "Mit halber Energie")
+
+
+func test_everyone_down_respawns_all() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	_knock_out(w, b)
+	_check(b.state == Fighter.State.DOWNED, "Erster liegt")
+	_knock_out(w, a)
+	_check(a.state == Fighter.State.GETUP and b.state == Fighter.State.GETUP, "Liegen alle, stehen alle auf")
+	_check(a.hp == hero.max_hp and b.hp == hero.max_hp, "Mit voller Energie")
+
+
+func test_enemies_ignore_downed_players() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	_knock_out(w, b)
+	var e := w.spawn_enemy(packer, b.x + 20 * FP, b.y)
+	_check(w.nearest_player(e) == a, "Gegner zielen auf den stehenden Spieler")

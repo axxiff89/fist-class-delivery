@@ -1,21 +1,26 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_88uld"]
-[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_oychg"]
-[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="3_q7cri"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_oekxr"]
-[ext_resource type="Resource" path="res://data/attacks/hero_special_spin.tres" id="5_m0u3t"]
-[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="6_54m3j"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_q7cri"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_oekxr"]
+[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="3_m0u3t"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_54m3j"]
+[ext_resource type="Resource" path="res://data/attacks/hero_special_spin.tres" id="5_oe8cc"]
+[ext_resource type="Resource" path="res://data/attacks/hero_super_rush.tres" id="6_s35m2"]
+[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="7_dtvhb"]
+[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="8_16xii"]
 
 [resource]
-script = ExtResource("4_oekxr")
+script = ExtResource("4_54m3j")
 display_name = "Testfigur"
 gravity = 0.42
 color = Color(0.9098039, 0.6392157, 0.23921569, 1)
-combo_start = ExtResource("2_oychg")
-air_attack = ExtResource("1_88uld")
-special = ExtResource("5_m0u3t")
+combo_start = ExtResource("2_oekxr")
+air_attack = ExtResource("1_q7cri")
+special = ExtResource("5_oe8cc")
+super_attack = ExtResource("6_s35m2")
+can_coop = true
+team_throw_attack = ExtResource("7_dtvhb")
 can_dodge = true
 can_grab = true
-grab_strike = ExtResource("3_q7cri")
-throw_attack = ExtResource("6_54m3j")
+grab_strike = ExtResource("3_m0u3t")
+throw_attack = ExtResource("8_16xii")

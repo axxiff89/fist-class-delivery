@@ -37,4 +37,5 @@ knockback_x = 4.0
 knockback_h = 5.0
 knockdown = true
 screen_shake = 3
+radial_knockback = true
 cancel_start = 99

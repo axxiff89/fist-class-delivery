@@ -6,9 +6,9 @@ extends RefCounted
 ## Die Tastatur zählt als ein Gerät.
 ##
 ## Belegung Tastatur: WASD/Pfeile laufen, J Angriff, K/Leertaste Sprung,
-## L Ausweichen, I Spezial.
+## L Ausweichen, I Spezial, O Spott/Koop. Super = I + K.
 ## Belegung Controller (Xbox-Namen): Stick/Steuerkreuz laufen, X Angriff,
-## A Sprung, B Ausweichen, Y Spezial.
+## A Sprung, B Ausweichen, Y Spezial, RB Spott/Koop. Super = Y + A.
 
 const KEYBOARD := -1
 const NONE := -2
@@ -70,6 +70,8 @@ func _read_keyboard() -> int:
 		b |= InputBits.DODGE
 	if _key(KEY_I):
 		b |= InputBits.SPECIAL
+	if _key(KEY_O):
+		b |= InputBits.TAUNT
 	return b
 
 
@@ -95,6 +97,8 @@ func _read_joypad(device: int) -> int:
 		b |= InputBits.DODGE
 	if Input.is_joy_button_pressed(device, JOY_BUTTON_Y):
 		b |= InputBits.SPECIAL
+	if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER):
+		b |= InputBits.TAUNT
 	return b
 
 

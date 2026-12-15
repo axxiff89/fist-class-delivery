@@ -27,6 +27,21 @@ extends Resource
 @export var air_attack: AttackData
 ## Spezialangriff (kostet Energie).
 @export var special: AttackData
+## Super-Angriff (Spezial + Sprung, kostet eine volle Super-Leiste).
+@export var super_attack: AttackData
+
+@export_group("Spott und Koop")
+## Kann Spott und Koop-Moves (High-Five, Teamwurf, Wiederbeleben).
+@export var can_coop: bool = false
+@export var taunt_frames: int = 40
+## Super-Leiste, wenn der Spott zu Ende gespielt wird.
+@export var taunt_meter: int = 15
+## Wirkung, wenn ein geworfener Mitspieler Gegner trifft.
+@export var team_throw_attack: AttackData
+@export var team_throw_speed: float = 6.0
+@export var team_throw_lift: float = 3.5
+## Dauer des Wiederbelebens in Frames.
+@export var revive_frames: int = 45
 
 @export_group("Energie")
 @export var max_energy: int = 100

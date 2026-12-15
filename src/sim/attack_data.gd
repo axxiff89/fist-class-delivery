@@ -16,6 +16,8 @@ extends Resource
 @export var energy_cost: int = 0
 ## Die ersten n Frames ist der Angreifer unverwundbar.
 @export var invuln_frames: int = 0
+## Treffer füllen die Super-Leiste (bei Supers aus).
+@export var builds_meter: bool = true
 
 @export_group("Treffer")
 @export var damage: int = 5
@@ -31,6 +33,10 @@ extends Resource
 @export var knockdown: bool = false
 ## Bildschirmwackeln in Pixeln (0 = keins).
 @export var screen_shake: int = 0
+## Rückstoß weg vom Angreifer statt in seine Blickrichtung (für Rundumschläge).
+@export var radial_knockback: bool = false
+## Alle n Frames darf dasselbe Ziel erneut getroffen werden (0 = nur einmal).
+@export var rehit_interval: int = 0
 
 @export_group("Bewegung")
 ## Vorwärtsschritt während des Angriffs (px/Tick).
@@ -43,6 +49,8 @@ extends Resource
 @export var cancel_start: int = 8
 ## Nächste Combo-Stufe ohne Richtung. Leer = Ende der Kette.
 @export var next: AttackData
+## Startet automatisch, wenn dieser Angriff endet (mehrteilige Moves).
+@export var auto_next: AttackData
 ## Varianten je nach Richtung beim Drücken (leer = next).
 @export var next_forward: AttackData
 @export var next_up: AttackData

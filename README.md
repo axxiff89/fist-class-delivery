@@ -18,6 +18,8 @@ Angriff oder Sprung drücken, um als nächster Spieler beizutreten.
 | Sprung       | K oder Leertaste      | A                       |
 | Ausweichen   | L                     | B                       |
 | Spezial      | I                     | Y                       |
+| Super        | I + K                 | Y + A                   |
+| Spott / Koop | O                     | RB                      |
 
 Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
 **vorwärts/neutral** schleudert weg, **oben** wirft hoch (Launcher),
@@ -34,6 +36,21 @@ Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
   Knie-Stoß (nach 3 Stößen automatisch Wurf), Angriff + vorwärts/rückwärts =
   Wurf in diese Richtung. Geworfene Gegner treffen andere Gegner. Nach 2
   Sekunden reißt sich der Gegner los.
+- **Super-Leiste (gelb):** füllt sich durch eigene Treffer (um den Schaden),
+  Paraden (+20), erlittene Treffer (halber Schaden) und einen zu Ende
+  gespielten Spott (+15). Voll: **Super „Expresslieferung“** mit Spezial +
+  Sprung, ein unverwundbarer Sturmlauf, der Gegner mitreißt, und eine
+  Druckwelle zum Schluss.
+- **Spott / Koop-Taste:** allein ein Spott (verwundbar, füllt die Leiste).
+  Neben einem Mitspieler:
+  - drücken beide (innerhalb von 20 Frames): **High-Five**, die Energie wird
+    gleichmäßig geteilt;
+  - steht er normal da: **Teamwurf**, du hebst ihn hoch, Angriff wirft ihn in
+    die Gegner (er landet unverletzt auf den Füßen, Sprung = abspringen);
+  - liegt er am Boden („HILFE!“): **Wiederbeleben**, er steht mit halber
+    Energie auf.
+- Wer im Koop keine Energie mehr hat, bleibt liegen, bis ihm jemand hilft.
+  Liegen alle, stehen alle wieder auf (noch kein Game Over).
 
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart.
