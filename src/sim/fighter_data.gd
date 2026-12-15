@@ -25,6 +25,8 @@ extends Resource
 @export var color: Color = Color(0.85, 0.55, 0.3)
 ## Gewähltes Kostüm (Alpha 0 = keins, dann Spielerfarbe).
 @export var costume_color: Color = Color(0, 0, 0, 0)
+## Pixel-Art-Sprite-Sheet (leer = Platzhalter aus Rechtecken).
+@export var sprite: SpriteSheetData
 
 @export_group("Angriffe")
 @export var combo_start: AttackData

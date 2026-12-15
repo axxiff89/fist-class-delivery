@@ -1,0 +1,26 @@
+{
+ "frame_size": [96, 96],
+ "columns": 10,
+ "origin": [48, 92],
+ "swap_colors": ["f0a8c4", "d47c9e", "a0506f"],
+ "anims": {
+  "idle": [0, 6, 6],
+  "walk": [6, 8, 10],
+  "jump": [14, 2, 1],
+  "land": [16, 1, 1],
+  "attack": [17, 3, 1],
+  "attack_up": [20, 3, 1],
+  "attack_down": [23, 3, 1],
+  "air": [26, 1, 1],
+  "counter": [27, 2, 1],
+  "scooter": [29, 2, 12],
+  "propeller": [31, 3, 14],
+  "hurt": [34, 2, 1],
+  "launched": [36, 2, 1],
+  "down": [38, 1, 1],
+  "getup": [39, 2, 1],
+  "dodge": [41, 1, 1],
+  "grab": [42, 1, 1],
+  "taunt": [43, 2, 8]
+ }
+}

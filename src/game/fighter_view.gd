@@ -1,24 +1,103 @@
 class_name FighterView
 extends Node2D
-## Platzhalter-Darstellung einer Figur aus Rechtecken.
+## Darstellung einer Figur: Pixel-Art-Sprite, wenn die Figur ein Sprite-Sheet
+## hat, sonst Platzhalter aus Rechtecken.
 ##
-## Liest nur den Zustand der Simulation, ändert ihn nie. Wird später durch
-## Sprites mit Animationen ersetzt.
+## Liest nur den Zustand der Simulation, ändert ihn nie.
 
 const PLAYER_COLORS: Array[Color] = [
 	Color("e8a33d"), Color("4fb3d9"), Color("7cc46a"), Color("e06fa8"),
 ]
 const OUTLINE := Color("1d1626")
 const SKIN := Color("f1c9a5")
+const PALETTE_SWAP := preload("res://src/game/shaders/palette_swap.gdshader")
 
 var fighter: Fighter
 var debug_draw: bool = false
+## Nur bei Figuren mit Sprite-Sheet: das Sprite und eine Ebene darüber für
+## Beschriftungen (Spielernummer, Lebensbalken, Hitboxen).
+var sprite: Sprite2D
+var overlay: Node2D
 
 
 func sync() -> void:
 	position = Vector2(fighter.x / World.FP, fighter.y / World.FP)
 	z_index = fighter.y / World.FP
+	if fighter.data.sprite != null:
+		_sync_sprite()
 	queue_redraw()
+
+
+func _sync_sprite() -> void:
+	var f := fighter
+	var sheet := f.data.sprite
+	if sprite == null:
+		sprite = Sprite2D.new()
+		sprite.texture = sheet.texture
+		sprite.centered = false
+		sprite.region_enabled = true
+		sprite.offset = -Vector2(sheet.origin)
+		sprite.material = new_sprite_material()
+		add_child(sprite)
+		overlay = Node2D.new()
+		overlay.draw.connect(_draw_overlay_layer)
+		add_child(overlay)
+	sprite.region_rect = sheet.region(sheet.frame_for(f))
+	sprite.flip_h = f.facing < 0
+	sprite.position = Vector2(0, -f.h / World.FP)
+	sprite.visible = not (f.state == Fighter.State.DEAD and f.state_age > 16 and (f.state_age / 3) % 2 == 0)
+	sprite.modulate.a = 0.55 if f.state == Fighter.State.DODGE and not f.is_hittable() else 1.0
+	var mat := sprite.material as ShaderMaterial
+	apply_costume(mat, sheet, f.data.costume_color)
+	mat.set_shader_parameter(&"flash", _flash())
+	overlay.queue_redraw()
+
+
+static func new_sprite_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = PALETTE_SWAP
+	return mat
+
+
+## Kostüm per Paletten-Tausch: die drei Kostümfarben des Sheets werden durch
+## hell/mittel/dunkel der Kostümfarbe ersetzt (Alpha 0 = Originalfarben).
+static func apply_costume(mat: ShaderMaterial, sheet: SpriteSheetData, costume: Color) -> void:
+	var swap := costume.a > 0.0 and sheet.swap_colors.size() == 3
+	mat.set_shader_parameter(&"swap", swap)
+	if not swap:
+		return
+	var dst: Array[Color] = [costume.lightened(0.3), costume, costume.darkened(0.3)]
+	var keys: Array[String] = ["light", "mid", "dark"]
+	for i in 3:
+		var src := sheet.swap_colors[i]
+		mat.set_shader_parameter(StringName("src_" + keys[i]), Vector3(src.r, src.g, src.b))
+		mat.set_shader_parameter(StringName("dst_" + keys[i]), Vector3(dst[i].r, dst[i].g, dst[i].b))
+
+
+## Aufblitzen als Farbe (a = Stärke): Treffer weiß, Super gold, Premium-Upgrade
+## goldener Schimmer, Unverwundbarkeit blinkt.
+func _flash() -> Color:
+	var f := fighter
+	if f.was_hit and f.hitstop > 0:
+		return Color(1, 1, 1, 0.85)
+	if f.attack != null and f.data.super_attack != null \
+			and (f.attack == f.data.super_attack or f.attack == f.data.super_attack.auto_next):
+		return Color(1.0, 0.82, 0.25, 0.55 if (f.attack_frame / 2) % 2 == 0 else 0.15)
+	if f.invuln_timer > 0 and (f.invuln_timer / 2) % 2 == 0:
+		return Color(1, 1, 1, 0.45)
+	if f.buff_timer > 0 and f.is_alive():
+		return Color(1.0, 0.85, 0.3, 0.3 if (f.buff_timer / 6) % 2 == 0 else 0.1)
+	return Color(1, 1, 1, 0)
+
+
+func _body_rect() -> Rect2:
+	var lift := fighter.h / World.FP
+	return Rect2(-fighter.data.body_width / 2, -lift - fighter.data.body_height,
+			fighter.data.body_width, fighter.data.body_height)
+
+
+func _draw_overlay_layer() -> void:
+	_draw_labels(overlay, _body_rect())
 
 
 func _base_color() -> Color:
@@ -41,6 +120,8 @@ func _draw() -> void:
 	# Schatten am Boden, kleiner je höher die Figur ist.
 	var shadow_w := maxi(6, bw / 2 + 6 - lift / 12)
 	_ellipse(Vector2.ZERO, shadow_w, 4, Color(0, 0, 0, 0.35))
+	if sprite != null:
+		return
 
 	if f.state == Fighter.State.DEAD and f.state_age > 16 and (f.state_age / 3) % 2 == 0:
 		return
@@ -116,24 +197,53 @@ func _draw() -> void:
 				var fist := Rect2(fist_x, r.get_center().y - 4, 10, 8)
 				draw_rect(fist.grow(1), OUTLINE)
 				draw_rect(fist, color.lightened(0.4))
-		# Gegner kündigen ihren Schlag an.
-		if f.team != 0 and f.attack_frame < f.attack.first_active_frame() and (f.attack_frame / 3) % 2 == 0:
-			var mark := Rect2(-2, -lift - bh - 18, 4, 10)
-			draw_rect(mark.grow(1), OUTLINE)
-			draw_rect(mark, Color("ffd23f"))
+	_draw_labels(self, body)
+
+
+## Alles, was über der Figur liegt: Ankündigung, Lebensbalken, Spielernummer,
+## Koop-Hinweise und Hitboxen. ci ist die Zeichenfläche (bei Sprites die
+## Ebene über dem Sprite).
+func _draw_labels(ci: CanvasItem, body: Rect2) -> void:
+	var f := fighter
+	var d := f.data
+	var lift := f.h / World.FP
+	var bh := d.body_height
+	var font := ThemeDB.fallback_font
+	# Gegner kündigen ihren Schlag an.
+	if f.is_attacking() and f.attack != null and f.team != 0 \
+			and f.attack_frame < f.attack.first_active_frame() and (f.attack_frame / 3) % 2 == 0:
+		var mark := Rect2(-2, -lift - bh - 18, 4, 10)
+		ci.draw_rect(mark.grow(1), OUTLINE)
+		ci.draw_rect(mark, Color("ffd23f"))
 
 	if f.team != 0 and f.hp < d.max_hp and f.is_alive():
 		var bar := Rect2(-14, -lift - bh - 8, 28, 3)
-		draw_rect(bar.grow(1), OUTLINE)
-		draw_rect(Rect2(bar.position, Vector2(28 * f.hp / d.max_hp, 3)), Color("e04848"))
+		ci.draw_rect(bar.grow(1), OUTLINE)
+		ci.draw_rect(Rect2(bar.position, Vector2(28 * f.hp / d.max_hp, 3)), Color("e04848"))
 
 	if f.slot >= 0:
-		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(-8, -lift - bh - 6), "P%d" % (f.slot + 1),
+		ci.draw_string(font, Vector2(-8, -lift - bh - 6), "P%d" % (f.slot + 1),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PLAYER_COLORS[f.slot])
 
+	match f.state:
+		Fighter.State.TAUNT:
+			var bubble := Rect2(-14, body.position.y - 34, 30, 14)
+			ci.draw_rect(bubble.grow(1), OUTLINE)
+			ci.draw_rect(bubble, Color.WHITE)
+			ci.draw_string(font, Vector2(bubble.position.x + 3, bubble.position.y + 11), "Pah!",
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 10, OUTLINE)
+		Fighter.State.REVIVE:
+			var bar := Rect2(-16, body.position.y - 10, 32, 4)
+			ci.draw_rect(bar.grow(1), OUTLINE)
+			var done := 1.0 - float(f.state_timer) / float(f.data.revive_frames)
+			ci.draw_rect(Rect2(bar.position, Vector2(32 * done, 4)), Color("5fd068"))
+		Fighter.State.DOWNED:
+			if (f.state_age / 20) % 2 == 0:
+				ci.draw_string(font, Vector2(-18, body.position.y - 6), "HILFE!",
+						HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
+
 	if debug_draw:
-		_draw_debug()
+		_draw_debug(ci)
 
 
 func _draw_forklift(body: Rect2, f: Fighter, color: Color) -> void:
@@ -221,30 +331,13 @@ func _draw_shield(body: Rect2, f: Fighter) -> void:
 
 
 func _draw_coop(body: Rect2, f: Fighter, color: Color) -> void:
-	var font := ThemeDB.fallback_font
-	match f.state:
-		Fighter.State.TAUNT, Fighter.State.HIGH_FIVE, Fighter.State.TEAM_CARRY:
-			# Arm nach oben
-			var side := 1 if f.facing > 0 else -1
-			var ax := body.end.x - 7 if side > 0 else body.position.x + 1
-			var arm := Rect2(ax, body.position.y - 14, 6, 18)
-			draw_rect(arm.grow(1), OUTLINE)
-			draw_rect(arm, color.darkened(0.15))
-			if f.state == Fighter.State.TAUNT:
-				var bubble := Rect2(-14, body.position.y - 34, 30, 14)
-				draw_rect(bubble.grow(1), OUTLINE)
-				draw_rect(bubble, Color.WHITE)
-				draw_string(font, Vector2(bubble.position.x + 3, bubble.position.y + 11), "Pah!",
-						HORIZONTAL_ALIGNMENT_LEFT, -1, 10, OUTLINE)
-		Fighter.State.REVIVE:
-			var bar := Rect2(-16, body.position.y - 10, 32, 4)
-			draw_rect(bar.grow(1), OUTLINE)
-			var done := 1.0 - float(f.state_timer) / float(f.data.revive_frames)
-			draw_rect(Rect2(bar.position, Vector2(32 * done, 4)), Color("5fd068"))
-		Fighter.State.DOWNED:
-			if (f.state_age / 20) % 2 == 0:
-				draw_string(font, Vector2(-18, body.position.y - 6), "HILFE!",
-						HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
+	if f.state in [Fighter.State.TAUNT, Fighter.State.HIGH_FIVE, Fighter.State.TEAM_CARRY]:
+		# Arm nach oben
+		var side := 1 if f.facing > 0 else -1
+		var ax := body.end.x - 7 if side > 0 else body.position.x + 1
+		var arm := Rect2(ax, body.position.y - 14, 6, 18)
+		draw_rect(arm.grow(1), OUTLINE)
+		draw_rect(arm, color.darkened(0.15))
 
 
 func _draw_grab(body: Rect2, f: Fighter, color: Color) -> void:
@@ -307,19 +400,19 @@ func _draw_head(body: Rect2, f: Fighter) -> void:
 	draw_rect(Rect2(eye_x, head.position.y + 5, 4, 4), OUTLINE)
 
 
-func _draw_debug() -> void:
+func _draw_debug(ci: CanvasItem) -> void:
 	var f := fighter
-	draw_rect(_local_rect(f.hurtbox()), Color(0.2, 1, 0.3, 0.9), false, 1.0)
+	ci.draw_rect(_local_rect(f.hurtbox()), Color(0.2, 1, 0.3, 0.9), false, 1.0)
 	# Tiefenband der Hurtbox am Boden
 	var dd := f.data.body_depth
-	draw_rect(Rect2(-f.data.body_width / 2, -dd, f.data.body_width, dd * 2), Color(0.2, 0.9, 1, 0.6), false, 1.0)
+	ci.draw_rect(Rect2(-f.data.body_width / 2, -dd, f.data.body_width, dd * 2), Color(0.2, 0.9, 1, 0.6), false, 1.0)
 	if f.is_attacking() and f.attack != null:
 		for hb in f.attack.hitboxes:
 			var r := _local_rect(f.hitbox_rect(hb))
 			var active := hb.is_active(f.attack_frame)
-			draw_rect(r, Color(1, 0.2, 0.2, 0.95 if active else 0.3), false, 1.0)
+			ci.draw_rect(r, Color(1, 0.2, 0.2, 0.95 if active else 0.3), false, 1.0)
 			if active:
-				draw_rect(Rect2(r.position.x, -hb.depth, r.size.x, hb.depth * 2), Color(1, 0.4, 0.2, 0.5), false, 1.0)
+				ci.draw_rect(Rect2(r.position.x, -hb.depth, r.size.x, hb.depth * 2), Color(1, 0.4, 0.2, 0.5), false, 1.0)
 
 
 ## Wandelt [x0, x1, h0, h1] (Subpixel, Weltkoordinaten) in ein lokales Rechteck.
