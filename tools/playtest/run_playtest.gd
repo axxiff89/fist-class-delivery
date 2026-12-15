@@ -65,7 +65,7 @@ func run(sc: Dictionary, seed_value: int) -> Dictionary:
 	var section_start := 0
 	var boss_start := -1
 	var phase_start := -1
-	var last_section := -1
+	var last_section := w.section_index  # Abschnitt 1 beginnt schon in load_level
 	var prev_downed := {}
 	while w.tick_count < MAX_TICKS:
 		var inputs := [0, 0, 0, 0]
