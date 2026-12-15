@@ -1,0 +1,109 @@
+[gd_resource type="Resource" script_class="LevelData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/level_data.gd" id="1_q6eg3"]
+[ext_resource type="Script" path="res://src/sim/section_data.gd" id="2_8tpcw"]
+[ext_resource type="Script" path="res://src/sim/wave_data.gd" id="3_4nmwr"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_xosig"]
+[ext_resource type="Resource" path="res://data/fighters/packer.tres" id="5_p3hcr"]
+[ext_resource type="Resource" path="res://data/fighters/delivery_drone.tres" id="6_ue0bn"]
+[ext_resource type="Resource" path="res://data/attacks/sorting_arm_grab.tres" id="7_6kqcr"]
+[ext_resource type="Resource" path="res://data/fighters/service_bot.tres" id="8_oh73l"]
+[ext_resource type="Resource" path="res://data/fighters/upselling_seller.tres" id="9_odbpe"]
+
+[sub_resource type="Resource" id="Resource_kuy30"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+delay = 40
+
+[sub_resource type="Resource" id="Resource_n37sy"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+
+[sub_resource type="Resource" id="Resource_igmt4"]
+script = ExtResource("2_8tpcw")
+title = "Laderampe"
+length = 1120
+waves = Array[ExtResource("3_4nmwr")]([SubResource("Resource_kuy30"), SubResource("Resource_n37sy")])
+
+[sub_resource type="Resource" id="Resource_6iqxr"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+delay = 40
+
+[sub_resource type="Resource" id="Resource_grwyo"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("5_p3hcr"), ExtResource("6_ue0bn")])
+
+[sub_resource type="Resource" id="Resource_lj6lp"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("6_ue0bn"), ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+
+[sub_resource type="Resource" id="Resource_dqf74"]
+script = ExtResource("2_8tpcw")
+title = "Förderband-Halle"
+kind = &"conveyor"
+length = 1120
+waves = Array[ExtResource("3_4nmwr")]([SubResource("Resource_6iqxr"), SubResource("Resource_grwyo"), SubResource("Resource_lj6lp")])
+conveyor_speed = -0.8
+conveyor_y0 = 262
+conveyor_y1 = 304
+
+[sub_resource type="Resource" id="Resource_nhqx6"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("8_oh73l"), ExtResource("5_p3hcr")])
+delay = 40
+
+[sub_resource type="Resource" id="Resource_kvr0f"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("8_oh73l"), ExtResource("5_p3hcr"), ExtResource("9_odbpe"), ExtResource("5_p3hcr")])
+
+[sub_resource type="Resource" id="Resource_7hm13"]
+script = ExtResource("2_8tpcw")
+title = "Sortieranlage"
+kind = &"sorting"
+length = 1120
+waves = Array[ExtResource("3_4nmwr")]([SubResource("Resource_nhqx6"), SubResource("Resource_kvr0f")])
+arms = 2
+arm_interval = 220
+arm_attack = ExtResource("7_6kqcr")
+
+[sub_resource type="Resource" id="Resource_wys1a"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+drop_in = true
+delay = 50
+
+[sub_resource type="Resource" id="Resource_1yr73"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("8_oh73l"), ExtResource("5_p3hcr"), ExtResource("6_ue0bn")])
+drop_in = true
+delay = 50
+
+[sub_resource type="Resource" id="Resource_ntdjy"]
+script = ExtResource("3_4nmwr")
+enemies = Array[ExtResource("4_xosig")]([ExtResource("5_p3hcr"), ExtResource("9_odbpe"), ExtResource("5_p3hcr"), ExtResource("5_p3hcr")])
+drop_in = true
+delay = 50
+
+[sub_resource type="Resource" id="Resource_5y1bw"]
+script = ExtResource("2_8tpcw")
+title = "Lastenaufzug"
+kind = &"elevator"
+waves = Array[ExtResource("3_4nmwr")]([SubResource("Resource_wys1a"), SubResource("Resource_1yr73"), SubResource("Resource_ntdjy")])
+
+[sub_resource type="Resource" id="Resource_wom1t"]
+script = ExtResource("3_4nmwr")
+boss = true
+delay = 30
+
+[sub_resource type="Resource" id="Resource_quy1k"]
+script = ExtResource("2_8tpcw")
+title = "Verladehof"
+kind = &"yard"
+length = 960
+waves = Array[ExtResource("3_4nmwr")]([SubResource("Resource_wom1t")])
+
+[resource]
+script = ExtResource("1_q6eg3")
+title = "Mega-Verteilzentrum"
+sections = Array[ExtResource("2_8tpcw")]([SubResource("Resource_igmt4"), SubResource("Resource_dqf74"), SubResource("Resource_7hm13"), SubResource("Resource_5y1bw"), SubResource("Resource_quy1k")])

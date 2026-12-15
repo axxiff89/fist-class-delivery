@@ -88,6 +88,8 @@ var attack_frame: int = 0
 ## Ziele, die der laufende Angriff (oder dieser Wurfkörper) schon getroffen hat.
 var hit_ids: Array[int] = []
 var air_attack_used: bool = false
+## Vom Förderband versandt (zählt als K.o.).
+var shipped: bool = false
 
 var hitstop: int = 0
 ## Unverwundbar nach einer Parade.
@@ -373,6 +375,11 @@ func _regen_energy() -> void:
 
 
 func _step_ground(world: World) -> void:
+	# Fällt gerade von oben herein (Lastenaufzug): erst landen.
+	if h > 0 and not is_flyer():
+		vx = 0
+		vy = 0
+		return
 	if face_override != 0:
 		facing = face_override
 	var dx := InputBits.dir_x(input)
@@ -852,6 +859,16 @@ func respawn_from_downed() -> void:
 
 
 # --- Bewegung ---------------------------------------------------------------
+
+## Vom Förderband in den Versand getragen: sofort K.o. und bald weg.
+func ship() -> void:
+	shipped = true
+	hp = 0
+	vx = 0
+	if state != State.DEAD:
+		_set_state(State.DEAD)
+	state_age = maxi(state_age, World.DEAD_REMOVE_FRAMES - 20)
+
 
 func _set_state(s: State) -> void:
 	state = s

@@ -37,6 +37,15 @@ const COOP_DEPTH := 12
 ## So lange nach dem eigenen Spott zählt der Spott des Partners als High-Five.
 const HIGH_FIVE_WINDOW := 20
 
+## Level: Pause zwischen "Abschnitt geschafft" und dem Weiterlaufen.
+const SECTION_CLEAR_DELAY := 60
+## Höhe, aus der Gegner im Lastenaufzug herunterspringen.
+const DROP_IN_HEIGHT := 240
+## Liegende Gegner, die das Band an den linken Bildrand trägt, sind "versandt".
+const SHIP_EDGE := 24 * FP
+
+enum LevelPhase { NONE, ADVANCE, FIGHT, CLEAR, COMPLETE }
+
 var tick_count: int = 0
 var rng: DetRng
 var tokens := AttackTokens.new()
@@ -62,6 +71,16 @@ var boss_wave: int = 5
 var boss: Fighter
 var boss_defeated: bool = false
 var wave_timer: int = WAVE_DELAY
+
+## Level-Modus (statt endloser Wellen): Abschnitte mit festen Wellen.
+var level: LevelData
+var level_w: int = LEVEL_W
+var level_phase: LevelPhase = LevelPhase.NONE
+var section_index: int = -1
+## Nächste Welle im aktuellen Abschnitt.
+var section_wave: int = 0
+var arms: Array[GrabArm] = []
+var level_complete: bool = false
 
 ## Ereignisse des letzten Ticks für die Darstellung (Treffer, Wackeln).
 ## Nicht Teil des Spielzustands.
@@ -135,8 +154,15 @@ func tick(inputs: Array) -> void:
 		slowmo_timer -= 1
 		skip = slowmo_timer % 2 == 1
 	if not skip:
+		# Wer gerade geworfen fliegt: für "aufs Band geworfen".
+		var flying := {}
+		for f in fighters:
+			if f.thrown_by != null and f.team != 0:
+				flying[f.id] = f.thrown_by.id
 		for f in fighters:
 			f.step(self)
+		_apply_conveyor(flying)
+		_step_arms()
 		for f in fighters:
 			f.sync_carried()
 		_resolve_coop()
@@ -147,7 +173,9 @@ func tick(inputs: Array) -> void:
 		_resolve_projectiles()
 	_update_camera()
 	_cleanup()
-	if waves_enabled:
+	if level != null:
+		_update_level()
+	elif waves_enabled:
 		_update_waves()
 
 
@@ -485,7 +513,7 @@ func clamp_fighter(f: Fighter) -> void:
 	if f.team == 0 or f.data.stay_on_screen:
 		f.x = clampi(f.x, camera_x + SCREEN_MARGIN, camera_x + VIEW_W - SCREEN_MARGIN)
 	else:
-		f.x = clampi(f.x, -ENEMY_MARGIN, LEVEL_W + ENEMY_MARGIN)
+		f.x = clampi(f.x, -ENEMY_MARGIN, level_w + ENEMY_MARGIN)
 
 
 func _update_camera() -> void:
@@ -497,7 +525,13 @@ func _update_camera() -> void:
 			n += 1
 	if n == 0:
 		return
-	var target := clampi(sum / n - VIEW_W / 2, 0, LEVEL_W - VIEW_W)
+	var lo := 0
+	var hi := level_w - VIEW_W
+	if level != null:
+		# Nie zurück, und nur bis zur Arena des aktuellen Abschnitts.
+		lo = camera_x
+		hi = arena_x()
+	var target := clampi(sum / n - VIEW_W / 2, lo, maxi(lo, hi))
 	camera_x += (target - camera_x) / 8
 
 
@@ -566,10 +600,170 @@ func _wave_kind(i: int) -> FighterData:
 	return wave_enemy
 
 
+# --- Level -------------------------------------------------------------------
+
+func load_level(l: LevelData) -> void:
+	level = l
+	level_w = maxi(l.total_length() * FP, VIEW_W)
+	level_complete = false
+	_enter_section(0)
+
+
+func current_section() -> SectionData:
+	if level == null or section_index < 0 or section_index >= level.sections.size():
+		return null
+	return level.sections[section_index]
+
+
+## Linker Rand des Abschnitts i in Subpixeln.
+func section_start(i: int) -> int:
+	var x := 0
+	for k in mini(i, level.sections.size()):
+		x += level.sections[k].length * FP
+	return x
+
+
+## Kameraposition der Arena (letzter Bildschirm) des aktuellen Abschnitts.
+func arena_x() -> int:
+	var s := current_section()
+	if s == null:
+		return level_w - VIEW_W
+	return section_start(section_index) + maxi(s.length * FP - VIEW_W, 0)
+
+
+func _enter_section(i: int) -> void:
+	section_index = i
+	section_wave = 0
+	level_phase = LevelPhase.ADVANCE
+	arms.clear()
+	var s := current_section()
+	events.append({"type": "section_enter", "index": i, "title": s.title,
+		"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
+
+
+func _update_level() -> void:
+	var s := current_section()
+	if s == null:
+		return
+	match level_phase:
+		LevelPhase.ADVANCE:
+			if player_count() > 0 and camera_x >= arena_x() - 8 * FP:
+				camera_x = arena_x()
+				level_phase = LevelPhase.FIGHT
+				wave_timer = s.waves[0].delay if not s.waves.is_empty() else 0
+				_setup_arms(s)
+				events.append({"type": "fight_start", "index": section_index,
+					"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
+		LevelPhase.FIGHT:
+			if player_count() == 0 or enemy_count() > 0:
+				return
+			if section_wave >= s.waves.size():
+				arms.clear()
+				var ev := {"type": "section_clear", "index": section_index,
+					"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0}
+				if section_index == level.sections.size() - 1:
+					level_phase = LevelPhase.COMPLETE
+					level_complete = true
+					ev.type = "level_complete"
+				else:
+					level_phase = LevelPhase.CLEAR
+					wave_timer = SECTION_CLEAR_DELAY
+				events.append(ev)
+				return
+			wave_timer -= 1
+			if wave_timer > 0:
+				return
+			spawn_wave(s.waves[section_wave])
+			section_wave += 1
+			if section_wave < s.waves.size():
+				wave_timer = s.waves[section_wave].delay
+		LevelPhase.CLEAR:
+			wave_timer -= 1
+			if wave_timer <= 0:
+				_enter_section(section_index + 1)
+
+
+func spawn_wave(wv: WaveData) -> void:
+	if wv.boss:
+		if boss_phases.is_empty():
+			return
+		spawn_boss(camera_x + VIEW_W - 100 * FP, FLOOR_MIN_Y + 50 * FP)
+		return
+	var n := wv.enemies.size()
+	for i in n:
+		var ey := rng.range_i(FLOOR_MIN_Y / FP, FLOOR_MAX_Y / FP) * FP
+		var ex: int
+		if wv.drop_in:
+			# Gleichmäßig über das Bild verteilt, mit etwas Zufall
+			ex = camera_x + (100 + 440 * i / maxi(n - 1, 1) + rng.range_i(-20, 20)) * FP
+			if n == 1:
+				ex = camera_x + (320 + rng.range_i(-60, 60)) * FP
+		else:
+			var side := -1 if i % 2 == 0 else 1
+			ex = camera_x - 40 * FP if side < 0 else camera_x + VIEW_W + 40 * FP
+			ex += side * rng.range_i(0, 60) * FP
+		var f := spawn_enemy(wv.enemies[i], ex, ey)
+		if wv.drop_in:
+			f.h = DROP_IN_HEIGHT * FP
+			events.append({"type": "drop_in", "x": ex, "y": ey, "h": 0, "fighter": f.id})
+
+
+func _setup_arms(s: SectionData) -> void:
+	arms.clear()
+	if s.arm_attack == null:
+		return
+	for i in s.arms:
+		var ax := camera_x + VIEW_W * (i + 1) / (s.arms + 1)
+		var ay := (FLOOR_MIN_Y + FLOOR_MAX_Y) / 2
+		arms.append(GrabArm.new(ax, ay, 90 + i * s.arm_interval / maxi(s.arms, 1), s.arm_interval))
+
+
+func _step_arms() -> void:
+	var s := current_section()
+	if s == null or level_phase != LevelPhase.FIGHT:
+		return
+	for a in arms:
+		a.step(self, s.arm_attack)
+
+
+## Liegt die Figur (am Boden) auf dem Förderband des aktuellen Abschnitts?
+func on_conveyor(f: Fighter) -> bool:
+	var s := current_section()
+	if s == null or s.conveyor_speed == 0.0 or f.h > 0:
+		return false
+	var x0 := section_start(section_index)
+	return f.x >= x0 and f.x <= x0 + s.length * FP \
+		and f.y >= s.conveyor_y0 * FP and f.y <= s.conveyor_y1 * FP
+
+
+func _apply_conveyor(flying: Dictionary) -> void:
+	var s := current_section()
+	if s == null or s.conveyor_speed == 0.0:
+		return
+	var speed := fp(s.conveyor_speed)
+	for f in fighters:
+		if f.state in [Fighter.State.GRABBED, Fighter.State.CARRIED] or f.data.heavy:
+			continue
+		if not on_conveyor(f):
+			continue
+		f.x += speed
+		clamp_fighter(f)
+		if flying.has(f.id) and f.state == Fighter.State.KNOCKDOWN:
+			events.append({"type": "band_throw", "x": f.x, "y": f.y, "h": 0, "fighter": f.id, "by": flying[f.id]})
+		# Liegende Gegner am linken Bildrand: ab in den Versand
+		if f.team != 0 and f.state in [Fighter.State.KNOCKDOWN, Fighter.State.DEAD] \
+				and f.x <= camera_x + SHIP_EDGE and not f.shipped:
+			f.ship()
+			events.append({"type": "shipped", "x": f.x, "y": f.y, "h": 0, "fighter": f.id})
+
+
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
 func checksum() -> int:
 	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer,
-		boss.id if boss else 0, 1 if boss_defeated else 0])
+		boss.id if boss else 0, 1 if boss_defeated else 0, level_phase, section_index, section_wave,
+		1 if level_complete else 0])
+	for a in arms:
+		a.checksum_into(acc)
 	for f in fighters:
 		f.checksum_into(acc)
 	for p in projectiles:

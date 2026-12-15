@@ -8,6 +8,14 @@ var debug_draw: bool = false
 var paused: bool = false
 ## Weißer Blitz beim Super (Frames).
 var flash: int = 0
+## Großer Schriftzug (Abschnittsname), Restdauer in Frames.
+var _banner := ""
+var _banner_t := 0
+
+
+func show_banner(text: String) -> void:
+	_banner = text
+	_banner_t = 150
 
 
 func _process(_delta: float) -> void:
@@ -64,8 +72,21 @@ func _draw() -> void:
 			draw_rect(Rect2(125 + 390 * mark / 3, 330, 1, 8), Color.WHITE)
 	if world.boss_defeated:
 		draw_string(font, Vector2(0, 110), "PUDDING GERETTET!", HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color("ffd23f"))
-	var info := "Welle %d   Gegner %d   Angriffs-Tokens %d/%d" % [
-		world.wave_number, world.enemy_count(), world.tokens.holders.size(), world.tokens.max_tokens]
+	var where := "Welle %d" % world.wave_number
+	var sec := world.current_section()
+	if sec != null:
+		where = "Abschnitt %d/%d %s   Welle %d/%d" % [world.section_index + 1, world.level.sections.size(),
+			sec.title, mini(world.section_wave, sec.waves.size()), sec.waves.size()]
+		# Weiter-Pfeil, solange es nach rechts geht
+		if world.level_phase == World.LevelPhase.ADVANCE and (world.tick_count / 20) % 2 == 0:
+			draw_string(font, Vector2(560, 190), "LOS ▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd23f"))
+	if _banner_t > 0:
+		_banner_t -= 1
+		var alpha := minf(1.0, _banner_t / 30.0)
+		draw_rect(Rect2(0, 140, 640, 44), Color(0, 0, 0, 0.5 * alpha))
+		draw_string(font, Vector2(0, 172), _banner, HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color(1, 0.82, 0.25, alpha))
+	var info := "%s   Gegner %d   Angriffs-Tokens %d/%d" % [
+		where, world.enemy_count(), world.tokens.holders.size(), world.tokens.max_tokens]
 	draw_string(font, Vector2(6, 354), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))
 	var help := "F1 Hitboxen%s  F2 Pause  F3 Einzelbild  F5 Neustart" % (" an" if debug_draw else "")
 	draw_string(font, Vector2(0, 354), help, HORIZONTAL_ALIGNMENT_RIGHT, 634, 8, Color(1, 1, 1, 0.6))

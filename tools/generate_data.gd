@@ -287,6 +287,45 @@ func _init() -> void:
 	f3.getup_frames = 18
 	_save(f3, "res://data/fighters/fritz_3_foot.tres")
 
+	# --- Level: Mega-Verteilzentrum ------------------------------------------
+	var arm_grab := _attack(&"sorting_arm_grab", 1, 99, [],
+		{"damage": 10, "hitstop": 6, "hitstun": 20, "knockdown": true, "knockback_x": 1.0, "knockback_h": 8.0})
+	_save(arm_grab, "res://data/attacks/sorting_arm_grab.tres")
+
+	var lvl := LevelData.new()
+	lvl.title = "Mega-Verteilzentrum"
+	var dock := _section("Laderampe", &"dock", 1120, [
+		_wave([packer, packer], false, 40),
+		_wave([packer, packer, packer], false, 60),
+	])
+	var hall := _section("Förderband-Halle", &"conveyor", 1120, [
+		_wave([packer, packer, packer], false, 40),
+		_wave([packer, packer, drone], false, 60),
+		_wave([packer, drone, packer, packer], false, 60),
+	])
+	hall.conveyor_speed = -0.8
+	hall.conveyor_y0 = 262
+	hall.conveyor_y1 = 304
+	var sorting := _section("Sortieranlage", &"sorting", 1120, [
+		_wave([packer, bot, packer], false, 40),
+		_wave([bot, packer, seller, packer], false, 60),
+	])
+	sorting.arms = 2
+	sorting.arm_interval = 220
+	sorting.arm_attack = arm_grab
+	var lift := _section("Lastenaufzug", &"elevator", 640, [
+		_wave([packer, packer, packer], true, 50),
+		_wave([bot, packer, drone], true, 50),
+		_wave([packer, seller, packer, packer], true, 50),
+	])
+	var yard := _section("Verladehof", &"yard", 960, [])
+	var boss_wave := WaveData.new()
+	boss_wave.boss = true
+	boss_wave.delay = 30
+	yard.waves.append(boss_wave)
+	lvl.sections.assign([dock, hall, sorting, lift, yard])
+	_save(lvl, "res://data/levels/distribution_center.tres")
+
 	print("Daten erzeugt.")
 	quit()
 
@@ -315,6 +354,23 @@ func _attack(id: StringName, total: int, cancel: int, hitboxes: Array, props: Di
 	for k in props:
 		a.set(k, props[k])
 	return a
+
+
+func _wave(enemies: Array, drop_in: bool, delay: int) -> WaveData:
+	var wv := WaveData.new()
+	wv.enemies.assign(enemies)
+	wv.drop_in = drop_in
+	wv.delay = delay
+	return wv
+
+
+func _section(title: String, kind: StringName, length: int, waves: Array) -> SectionData:
+	var s := SectionData.new()
+	s.title = title
+	s.kind = kind
+	s.length = length
+	s.waves.assign(waves)
+	return s
 
 
 func _save(res: Resource, path: String) -> void:
