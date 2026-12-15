@@ -476,6 +476,16 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 		_costume(&"rallye", "Rallye-Overall", 60, Color("d9453a")),
 		_costume(&"sonntag", "Sonntagsstaat", 120, Color("e3c86a")),
 	])
+	hilde.sprite = _sprite_sheet("hilde", {
+		&"hilde_fin_up": &"attack_up",
+		&"hilde_fin_down": &"attack_down",
+		&"hilde_cane_kick": &"air",
+		&"hilde_scooter_ram": &"scooter",
+		&"hilde_bag_propeller": &"propeller",
+		&"hilde_needle_counter": &"counter",
+		&"hilde_super_coffee_trip": &"scooter",
+		&"hilde_super_blankets": &"propeller",
+	})
 	_save(hilde, "res://data/fighters/hero_hilde.tres")
 
 	# Bruno, 47: Zirkusgorilla in Strickjacke. Langsam, schwer, greift aus der
@@ -629,6 +639,29 @@ func _level_up(level: int, text: String, hp: int, sp: AttackData, segments: int)
 	return lu
 
 
+## Liest assets/sprites/<name>.json (von tools/sprites/make_<name>.py) und
+## legt data/sprites/<name>_sprite.tres an.
+func _sprite_sheet(name: String, attack_anims: Dictionary) -> SpriteSheetData:
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/%s.json" % name))
+	var sheet := SpriteSheetData.new()
+	sheet.texture = load("res://assets/sprites/%s.png" % name)
+	sheet.frame_size = Vector2i(int(meta.frame_size[0]), int(meta.frame_size[1]))
+	sheet.columns = int(meta.columns)
+	sheet.origin = Vector2i(int(meta.origin[0]), int(meta.origin[1]))
+	var anims := {}
+	for key: String in meta.anims:
+		var a: Array = meta.anims[key]
+		anims[StringName(key)] = [int(a[0]), int(a[1]), int(a[2])]
+	sheet.anims = anims
+	sheet.attack_anims = attack_anims
+	var swap := PackedColorArray()
+	for hex: String in meta.swap_colors:
+		swap.append(Color(hex))
+	sheet.swap_colors = swap
+	_save(sheet, "res://data/sprites/%s_sprite.tres" % name)
+	return sheet
+
+
 func _costume(id: StringName, name: String, price: int, color: Color) -> CostumeData:
 	var c := CostumeData.new()
 	c.id = id
@@ -665,6 +698,7 @@ func _section(title: String, kind: StringName, length: int, waves: Array) -> Sec
 
 
 func _save(res: Resource, path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var err := ResourceSaver.save(res, path)
 	assert(err == OK, "Speichern fehlgeschlagen: %s" % path)
 	res.take_over_path(path)

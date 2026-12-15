@@ -153,6 +153,31 @@ Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart, **F6** Boss sofort holen.
 
+## Pixel-Art
+
+Oma Hilde ist die erste Figur mit echtem Sprite-Sheet, Bruno und Dex sind noch
+Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
+höchstens 24 Farben pro Figur, farbiger dunkler Umriss, Licht von oben links,
+Kostüme per Paletten-Tausch.
+
+```sh
+python3 tools/sprites/make_hilde.py      # braucht Pillow
+godot --headless --path . --script res://tools/generate_data.gd
+```
+
+- `tools/sprites/make_hilde.py` zeichnet Hilde aus Körperteilen und Posen
+  (96x96 pro Bild, Fußpunkt 48/92) und schreibt `assets/sprites/hilde.png`
+  sowie `hilde.json` (Animationstabelle, Kostümfarben).
+- `generate_data.gd` macht daraus `data/sprites/hilde_sprite.tres`
+  (`SpriteSheetData`) und legt fest, welcher Angriff welche Animation nutzt.
+- `SpriteSheetData.frame_for(fighter)` wählt das Bild aus dem Zustand der
+  Simulation (Angriffe: Anlauf, Treffer, Erholung). `FighterView` zeigt es als
+  `Sprite2D`; `src/game/shaders/palette_swap.gdshader` tauscht die drei
+  Strickjacken-Töne gegen die Kostümfarbe und lässt die Figur bei Treffern
+  aufblitzen.
+- Später kann ein von Hand gezeichnetes Sheet (z. B. aus Aseprite) dieselbe
+  JSON-Tabelle nutzen, der Rest bleibt gleich.
+
 ## Tests
 
 ```sh
@@ -178,13 +203,15 @@ src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   grab_arm.gd       Greifarm der Sortieranlage
   det_rng.gd        Deterministischer Zufall (xorshift32)
 src/meta/   Fortschritt (Erfahrung, Trinkgeld, Kostüme), gespeichert als ConfigFile
-src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD,
+src/game/   Darstellung und Geräte: Szene, Eingabe, Sprites und Platzhalter, HUD,
             Menüs (menus.gd, lobby_view.gd), Texte DE/EN (i18n.gd). Neue Texte:
             tr("Deutscher Text") und englische Fassung in i18n.gd, ein Test
             prüft, dass keine fehlt.
-data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)
+data/       Angriffe, Figuren und Sprite-Tabellen als .tres (im Inspector bearbeiten)
+assets/     Sprite-Sheets
 tests/      Headless-Tests
-tools/      generate_data.gd hat die Start-Daten erzeugt (überschreibt sie!)
+tools/      generate_data.gd hat die Start-Daten erzeugt (überschreibt sie!),
+            sprites/ erzeugt die Pixel-Art
 ```
 
 ### Regeln der Simulation

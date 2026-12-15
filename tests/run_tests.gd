@@ -158,6 +158,9 @@ func _initialize() -> void:
 		"test_dex_frisbee_hits_and_credits",
 		"test_zigzag_super_changes_depth",
 		"test_heroes_level_deterministic",
+		"test_hilde_sprite_sheet_is_complete",
+		"test_hilde_sprite_follows_state",
+		"test_hilde_view_uses_sprite",
 	]
 	for t in tests:
 		_current = t
@@ -2195,3 +2198,92 @@ func test_heroes_level_deterministic() -> void:
 			w.tick([b[0], b[1], (b[0] ^ b[1]) & 0x1FF, 0])
 		sums.append(w.checksum())
 	_check(sums[0] == sums[1], "Drei Helden, gleiche Eingaben, gleiches Ergebnis")
+
+
+func _anim_of(sheet: SpriteSheetData, frame: int) -> StringName:
+	for anim: StringName in sheet.anims:
+		var a: Array = sheet.anims[anim]
+		if frame >= int(a[0]) and frame < int(a[0]) + int(a[1]):
+			return anim
+	return &""
+
+
+func test_hilde_sprite_sheet_is_complete() -> void:
+	var sheet := hilde.sprite
+	_check(sheet != null and sheet.texture != null, "Oma Hilde hat ein Sprite-Sheet")
+	if sheet == null or sheet.texture == null:
+		return
+	var rows := sheet.texture.get_height() / sheet.frame_size.y
+	var frames := rows * sheet.columns
+	_check(sheet.texture.get_width() == sheet.columns * sheet.frame_size.x, "Sheet-Breite passt zu den Spalten")
+	for anim in [&"idle", &"walk", &"jump", &"land", &"attack", &"air", &"hurt", &"launched", &"down",
+			&"getup", &"dodge", &"grab", &"taunt"]:
+		_check(sheet.has_anim(anim), "Animation %s vorhanden" % anim)
+	for anim: StringName in sheet.anims:
+		var a: Array = sheet.anims[anim]
+		_check(int(a[0]) >= 0 and int(a[1]) >= 1 and int(a[0]) + int(a[1]) <= frames, "%s liegt im Sheet" % anim)
+	for id: StringName in sheet.attack_anims:
+		_check(sheet.has_anim(sheet.attack_anims[id]), "Angriff %s hat eine Animation" % id)
+	_check(sheet.swap_colors.size() == 3, "drei Kostümfarben für den Paletten-Tausch")
+	# Pixel-Regel aus dem Design-Dokument: höchstens 24 Farben pro Figur.
+	var img := sheet.texture.get_image()
+	var colors := {}
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0:
+				colors[c.to_html(false)] = true
+	_check(colors.size() <= 24, "höchstens 24 Farben (%d)" % colors.size())
+	for c in sheet.swap_colors:
+		_check(colors.has(c.to_html(false)), "Kostümfarbe %s kommt im Sheet vor" % c.to_html(false))
+
+
+func test_hilde_sprite_follows_state() -> void:
+	var sheet := hilde.sprite
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	_check(_anim_of(sheet, sheet.frame_for(p)) == &"idle", "steht: Stehen")
+	_run(w, 2, InputBits.RIGHT)
+	_check(_anim_of(sheet, sheet.frame_for(p)) == &"walk", "läuft: Gehen")
+	_run(w, 20)
+	w.tick([InputBits.ATTACK, 0, 0, 0])
+	var phases := []
+	for i in 12:
+		if p.state == Fighter.State.ATTACK:
+			var fr := sheet.frame_for(p)
+			_check(_anim_of(sheet, fr) == &"attack", "Handtasche nutzt die Angriffs-Animation")
+			if phases.is_empty() or phases[-1] != fr:
+				phases.append(fr)
+		w.tick([0, 0, 0, 0])
+	_check(phases.size() == 3, "Anlauf, Treffer, Erholung (%d Bilder)" % phases.size())
+	_run(w, 30)
+	p.energy = 100
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_run(w, 3)
+	_check(_anim_of(sheet, sheet.frame_for(p)) == &"scooter", "Spezial: Elektromobil")
+	_run(w, 60)
+	p.state = Fighter.State.LAUNCHED
+	p.vh = 100
+	_check(_anim_of(sheet, sheet.frame_for(p)) == &"launched", "fliegt")
+	p.state = Fighter.State.KNOCKDOWN
+	_check(_anim_of(sheet, sheet.frame_for(p)) == &"down", "liegt")
+
+
+func test_hilde_view_uses_sprite() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	var view := FighterView.new()
+	view.fighter = p
+	view.sync()
+	_check(view.sprite != null and view.sprite.region_enabled, "Hilde wird als Sprite gezeigt")
+	_check(view.sprite.region_rect == hilde.sprite.region(hilde.sprite.frame_for(p)), "mit dem passenden Bild")
+	p.facing = -1
+	view.sync()
+	_check(view.sprite.flip_h, "schaut nach links")
+	var bruno_view := FighterView.new()
+	var w2 := _hero_world(bruno)
+	bruno_view.fighter = w2.players[0]
+	bruno_view.sync()
+	_check(bruno_view.sprite == null, "Bruno bleibt vorerst Platzhalter")
+	view.free()
+	bruno_view.free()

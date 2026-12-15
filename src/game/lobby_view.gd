@@ -3,10 +3,38 @@ extends Control
 ## Heldenauswahl: vier Plätze, je Spieler Held, Stufe, Kostüm und "bereit".
 
 var menus: Menus
+## Sprite-Vorschau je Platz (für Helden mit Sprite-Sheet).
+var previews: Array[Sprite2D] = []
 
 
 func _process(_delta: float) -> void:
+	_update_previews()
 	queue_redraw()
+
+
+func _update_previews() -> void:
+	if menus == null or menus.progress == null or menus.heroes.is_empty():
+		return
+	while previews.size() < World.MAX_PLAYERS:
+		var sp := Sprite2D.new()
+		sp.centered = false
+		sp.region_enabled = true
+		sp.material = FighterView.new_sprite_material()
+		add_child(sp)
+		previews.append(sp)
+	for slot in World.MAX_PLAYERS:
+		var sp := previews[slot]
+		var hero: FighterData = menus.lobby_hero(slot) if menus.lobby_slots[slot] != null else null
+		sp.visible = hero != null and hero.sprite != null
+		if not sp.visible:
+			continue
+		var sheet := hero.sprite
+		var c := menus.progress.find_costume(hero, menus.lobby_costume(slot))
+		sp.texture = sheet.texture
+		sp.region_rect = sheet.region(sheet.frame_loop(&"idle", Time.get_ticks_msec() * 60 / 1000))
+		sp.offset = -Vector2(sheet.origin)
+		sp.position = Vector2(14 + slot * 156 + 74, 56 + 158)
+		FighterView.apply_costume(sp.material, sheet, c.color if c != null else Color(0, 0, 0, 0))
 
 
 func _draw() -> void:
@@ -33,13 +61,14 @@ func _draw() -> void:
 		# Vorschau der Figur in Kostümfarbe
 		var costume := menus.lobby_costume(slot)
 		var c := prog.find_costume(hero, costume)
-		var body := c.color if c != null else hero.color
-		var bh := hero.body_height * 9 / 10
-		var bx := x + 74 - hero.body_width / 2
-		var by := y + 158 - bh
-		draw_rect(Rect2(bx - 1, by - 1, hero.body_width + 2, bh + 2), FighterView.OUTLINE)
-		draw_rect(Rect2(bx, by, hero.body_width, bh), body)
-		draw_rect(Rect2(bx + 3, by + 3, hero.body_width - 6, 14), FighterView.SKIN)
+		if hero.sprite == null:
+			var body := c.color if c != null else hero.color
+			var bh := hero.body_height * 9 / 10
+			var bx := x + 74 - hero.body_width / 2
+			var by := y + 158 - bh
+			draw_rect(Rect2(bx - 1, by - 1, hero.body_width + 2, bh + 2), FighterView.OUTLINE)
+			draw_rect(Rect2(bx, by, hero.body_width, bh), body)
+			draw_rect(Rect2(bx + 3, by + 3, hero.body_width - 6, 14), FighterView.SKIN)
 		var cname := tr(c.display_name) if c != null else tr("Standard")
 		var many := menus.costume_options(hero).size() > 1
 		var line := ("◀ %s ▶" % cname) if many and not s.ready else cname

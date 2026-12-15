@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="SpriteSheetData" format=3]
+
+[ext_resource type="Script" path="res://src/game/sprite_sheet_data.gd" id="1_sao18"]
+[ext_resource type="Texture2D" path="res://assets/sprites/hilde.png" id="2_56j3g"]
+
+[resource]
+script = ExtResource("1_sao18")
+texture = ExtResource("2_56j3g")
+anims = {
+&"air": [26, 1, 1],
+&"attack": [17, 3, 1],
+&"attack_down": [23, 3, 1],
+&"attack_up": [20, 3, 1],
+&"counter": [27, 2, 1],
+&"dodge": [41, 1, 1],
+&"down": [38, 1, 1],
+&"getup": [39, 2, 1],
+&"grab": [42, 1, 1],
+&"hurt": [34, 2, 1],
+&"idle": [0, 6, 6],
+&"jump": [14, 2, 1],
+&"land": [16, 1, 1],
+&"launched": [36, 2, 1],
+&"propeller": [31, 3, 14],
+&"scooter": [29, 2, 12],
+&"taunt": [43, 2, 8],
+&"walk": [6, 8, 10]
+}
+attack_anims = {
+&"hilde_bag_propeller": &"propeller",
+&"hilde_cane_kick": &"air",
+&"hilde_fin_down": &"attack_down",
+&"hilde_fin_up": &"attack_up",
+&"hilde_needle_counter": &"counter",
+&"hilde_scooter_ram": &"scooter",
+&"hilde_super_blankets": &"propeller",
+&"hilde_super_coffee_trip": &"scooter"
+}
+swap_colors = PackedColorArray(0.9411765, 0.65882355, 0.76862746, 1, 0.83137256, 0.4862745, 0.61960787, 1, 0.627451, 0.3137255, 0.43529412, 1)
