@@ -1,0 +1,10 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg
+/build/
+/android/
+
+# System
+.DS_Store
+Thumbs.db
