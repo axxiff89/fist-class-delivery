@@ -86,6 +86,26 @@ Lebensleiste, kurz unverwundbar, Leiste unten mit Phasen-Markierungen):
 
 Besiegt: „PUDDING GERETTET!“. Die Boss-Logik liegt in `boss_brain.gd`.
 
+### Level: Mega-Verteilzentrum
+
+Fünf Abschnitte (`data/levels/distribution_center.tres`). Man läuft nach
+rechts („LOS ▶“), bis die Kamera die Arena am Ende des Abschnitts erreicht.
+Dort bleibt sie stehen, bis alle Wellen besiegt sind. Zurück scrollt sie nie.
+
+1. **Laderampe:** nur Packer, zum Warmwerden.
+2. **Förderband-Halle:** Das Band trägt alle mit, die darauf stehen. Liegende
+   Gegner, die es an den linken Bildrand trägt, gehen **ab in den Versand**
+   (sofort K.o.). Würfe aufs Band werden gezählt (für spätere Lieferaufträge).
+3. **Sortieranlage:** Zwei Greifarme zielen auf zufällige Figuren, Spieler wie
+   Gegner. Rote Markierung am Boden, dann packt der Arm zu: rechtzeitig weg
+   oder Gegner hineinlocken.
+4. **Lastenaufzug:** Gegner springen von oben ins Bild.
+5. **Verladehof:** Bosskampf gegen Fritz Gabelmann.
+
+Abschnitte und Wellen sind Daten (`LevelData`, `SectionData`, `WaveData`), neue
+Level brauchen keinen Code. Das alte Endlos-Wellen-System gibt es weiter
+(`waves_enabled`), die Tests nutzen es.
+
 Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
 `hover_height`, `ai_role`, `ai_strike_range`, `ai_turn_delay`; Geschosse über die
 `projectile_*`-Felder in `AttackData`), die KI in `enemy_brain.gd` ist dieselbe.
@@ -114,6 +134,8 @@ src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   attack_data.gd, hitbox_data.gd, fighter_data.gd   Resources für den Inspector
   input_bits.gd     Eingabe eines Ticks als Bitmaske
   projectile.gd     Geschosse (Pakete), zurückschlagbar
+  level_data.gd, section_data.gd, wave_data.gd   Level als Daten
+  grab_arm.gd       Greifarm der Sortieranlage
   det_rng.gd        Deterministischer Zufall (xorshift32)
 src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD
 data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)

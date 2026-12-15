@@ -15,6 +15,7 @@ const FRITZ: Array[FighterData] = [
 	preload("res://data/fighters/fritz_2_shelf.tres"),
 	preload("res://data/fighters/fritz_3_foot.tres"),
 ]
+const LEVEL: LevelData = preload("res://data/levels/distribution_center.tres")
 const SEED := 20261215
 
 var world: World
@@ -31,6 +32,8 @@ var _shake_offset := Vector2.ZERO
 @onready var actors: Node2D = $Actors
 @onready var effects: EffectsView = $Effects
 @onready var hud: HudView = $HUD/HudView
+@onready var arena: ArenaView = $Arena
+@onready var hazards: HazardView = $Hazards
 
 
 func _ready() -> void:
@@ -42,8 +45,7 @@ func _reset() -> void:
 	world.wave_enemy = PACKER
 	world.wave_extras.assign([BOT, DRONE, SELLER])
 	world.boss_phases.assign(FRITZ)
-	world.boss_wave = 5
-	world.waves_enabled = true
+	world.load_level(LEVEL)
 	for v in views.values():
 		v.queue_free()
 	views.clear()
@@ -57,6 +59,8 @@ func _reset() -> void:
 			world.add_player(slot, HERO)
 	hud.world = world
 	hud.router = router
+	arena.world = world
+	hazards.world = world
 	_sync_views()
 
 
@@ -109,6 +113,22 @@ func _physics_process(_delta: float) -> void:
 		elif e.type == "reflect":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 12), "ZURÜCK AN ABSENDER!", Color("ffd23f"), 10)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 4)
+		elif e.type == "section_enter":
+			hud.show_banner("%d  %s" % [e.index + 1, e.title.to_upper()])
+		elif e.type == "section_clear":
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), "GESCHAFFT!", Color("7cc46a"), 20)
+		elif e.type == "level_complete":
+			hud.show_banner("VERTEILZENTRUM GESCHAFFT!")
+		elif e.type == "shipped":
+			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 40), "AB IN DEN VERSAND!", Color("ffd23f"), 12)
+			_shake = maxi(_shake, 4)
+		elif e.type == "band_throw":
+			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 30), "AUFS BAND!", Color("4fb3d9"), 10)
+		elif e.type == "arm":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10), "SORTIERT!", Color("e0b040"), 10)
+			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP + 20), 3)
+		elif e.type == "drop_in":
+			effects.add_label(Vector2(e.x / World.FP, World.FLOOR_MIN_Y / World.FP - 120), "!", Color("e04848"), 20)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
 	effects.advance()

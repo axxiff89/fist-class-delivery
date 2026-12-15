@@ -16,6 +16,7 @@ var bot: FighterData
 var drone: FighterData
 var seller: FighterData
 var fritz: Array[FighterData] = []
+var level: LevelData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -29,6 +30,7 @@ func _init() -> void:
 	seller = load(SELLER_PATH)
 	fritz.assign([load("res://data/fighters/fritz_1_forklift.tres"),
 		load("res://data/fighters/fritz_2_shelf.tres"), load("res://data/fighters/fritz_3_foot.tres")])
+	level = load("res://data/levels/distribution_center.tres")
 	var tests := [
 		"test_game_scene_loads",
 		"test_determinism",
@@ -108,6 +110,18 @@ func _init() -> void:
 		"test_boss_defeat",
 		"test_boss_appears_in_wave_five",
 		"test_boss_fight_is_deterministic",
+		"test_level_loads_sections",
+		"test_level_camera_locks_in_arena",
+		"test_level_section_clear_advances",
+		"test_level_camera_never_scrolls_back",
+		"test_conveyor_carries_standing_fighter",
+		"test_conveyor_ships_downed_enemy",
+		"test_conveyor_reports_band_throw",
+		"test_sorting_arm_grabs_player",
+		"test_sorting_arm_grabs_enemies_too",
+		"test_elevator_enemies_drop_in",
+		"test_boss_section_completes_level",
+		"test_full_level_is_deterministic",
 	]
 	for t in tests:
 		_current = t
@@ -183,7 +197,8 @@ func test_game_scene_loads() -> void:
 	_check(main != null and main.get_script() != null, "Hauptszene lässt sich instanziieren")
 	for path in ["res://src/game/fighter_view.gd", "res://src/game/projectile_view.gd",
 			"res://src/game/effects_view.gd", "res://src/game/hud_view.gd",
-			"res://src/game/arena_view.gd", "res://src/game/input_router.gd"]:
+			"res://src/game/arena_view.gd", "res://src/game/input_router.gd",
+			"res://src/game/hazard_view.gd"]:
 		var script: GDScript = load(path)
 		_check(script != null and script.can_instantiate(), "Skript kompiliert: %s" % path)
 	main.free()
@@ -1416,3 +1431,246 @@ func test_boss_fight_is_deterministic() -> void:
 			w.tick(inputs[i])
 		sums.append(w.checksum())
 	_check(sums[0] == sums[1], "Bosskampf läuft bei gleichen Eingaben identisch ab")
+
+
+# --- Level ------------------------------------------------------------------
+
+func _level_world(l: LevelData) -> World:
+	var w := _world_with_hero()
+	w.wave_enemy = packer
+	w.boss_phases.assign(fritz)
+	w.load_level(l)
+	return w
+
+
+## Ein Level mit nur einem Abschnitt (Wellen auf Wunsch "nie").
+func _one_section(kind: StringName, waves: Array) -> LevelData:
+	var s := SectionData.new()
+	s.title = "Test"
+	s.kind = kind
+	s.length = 640
+	s.waves.assign(waves)
+	var l := LevelData.new()
+	l.sections.assign([s])
+	return l
+
+
+func _never_wave() -> WaveData:
+	var wv := WaveData.new()
+	wv.enemies.assign([packer])
+	wv.delay = 999999
+	return wv
+
+
+func _kill_enemies(w: World) -> void:
+	for f in w.fighters:
+		if f.team != 0 and f.is_alive():
+			f.hp = 0
+			f.state = Fighter.State.DEAD
+
+
+## Läuft nach rechts und räumt Gegner ab, bis das Ereignis kommt.
+func _run_until_event(w: World, type: String, max_ticks: int, kill: bool = true) -> bool:
+	for i in max_ticks:
+		if kill:
+			_kill_enemies(w)
+		w.tick([InputBits.RIGHT, 0, 0, 0])
+		for e in w.events:
+			if e.type == type:
+				return true
+	return false
+
+
+func test_level_loads_sections() -> void:
+	var w := _level_world(level)
+	_check(level.sections.size() == 5, "Verteilzentrum hat fünf Abschnitte")
+	_check(w.level_w == level.total_length() * FP, "Levelbreite = Summe der Abschnitte")
+	_check(w.section_index == 0 and w.level_phase == World.LevelPhase.ADVANCE, "Start im ersten Abschnitt")
+	_check(level.sections[4].waves[0].boss, "Letzter Abschnitt ist der Bosskampf")
+
+
+func test_level_camera_locks_in_arena() -> void:
+	var w := _level_world(level)
+	var started := _run_until_event(w, "fight_start", 900, false)
+	_check(started, "Kampf beginnt, wenn die Kamera die Arena erreicht")
+	_check(w.camera_x == w.arena_x(), "Kamera steht in der Arena")
+	_run(w, 200, InputBits.RIGHT)
+	_check(w.camera_x == w.arena_x(), "Kamera bleibt während des Kampfs stehen")
+	_check(w.players[0].x <= w.camera_x + World.VIEW_W, "Spieler bleibt im Bild")
+	_check(w.enemy_count() > 0, "Erste Welle ist da")
+
+
+func test_level_section_clear_advances() -> void:
+	var w := _level_world(level)
+	var cleared := _run_until_event(w, "section_clear", 1500)
+	_check(cleared, "Abschnitt gilt nach allen Wellen als geschafft")
+	_check(w.section_wave == level.sections[0].waves.size(), "Alle Wellen des Abschnitts kamen")
+	var entered := _run_until_event(w, "section_enter", 200)
+	_check(entered and w.section_index == 1, "Danach geht es in die Förderband-Halle")
+	_run(w, 300, InputBits.RIGHT)
+	_check(w.camera_x > w.section_start(1) - World.VIEW_W, "Kamera fährt weiter")
+
+
+func test_level_camera_never_scrolls_back() -> void:
+	var w := _level_world(level)
+	_run(w, 120, InputBits.RIGHT)
+	var cam := w.camera_x
+	_run(w, 120, InputBits.LEFT)
+	_check(w.camera_x >= cam, "Kamera fährt nicht zurück")
+
+
+func _conveyor_world() -> World:
+	var w := _level_world(level)
+	w.section_index = 1
+	w.camera_x = w.arena_x()
+	w.players[0].x = w.camera_x + 320 * FP
+	w.players[0].y = 280 * FP
+	return w
+
+
+func test_conveyor_carries_standing_fighter() -> void:
+	var w := _conveyor_world()
+	var p := w.players[0]
+	var x0 := p.x
+	_run(w, 30)
+	_check(p.x == x0 + 30 * World.fp(level.sections[1].conveyor_speed), "Band trägt den Helden mit (%d)" % ((p.x - x0) / FP))
+	p.y = 240 * FP
+	var x1 := p.x
+	_run(w, 30)
+	_check(p.x == x1, "Neben dem Band steht man still")
+
+
+func test_conveyor_ships_downed_enemy() -> void:
+	var w := _conveyor_world()
+	var p := w.players[0]
+	var e := _dummy(w, w.camera_x + 60 * FP, 280 * FP)
+	e.take_hit(p, hero.throw_attack, -1)
+	var shipped := false
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "shipped" and ev.fighter == e.id:
+				shipped = true
+		if shipped:
+			break
+	_check(shipped, "Liegender Gegner am Bildrand wird versandt")
+	_check(e.hp == 0 and e.state == Fighter.State.DEAD, "Versandt zählt als K.o.")
+
+
+func test_conveyor_reports_band_throw() -> void:
+	var w := _conveyor_world()
+	var p := w.players[0]
+	var e := _dummy(w, w.camera_x + 400 * FP, 280 * FP)
+	e.take_hit(p, hero.throw_attack, 1)
+	e.thrown_attack = hero.throw_attack
+	e.thrown_by = p
+	e.thrown_target_team = 1
+	var by := -1
+	for i in 120:
+		w.tick([0, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "band_throw":
+				by = ev.by
+	_check(by == p.id, "Wurf aufs Band wird dem Werfer gutgeschrieben")
+
+
+func _arm_level(interval: int) -> LevelData:
+	var l := _one_section(&"sorting", [_never_wave()])
+	l.sections[0].arms = 1
+	l.sections[0].arm_interval = interval
+	l.sections[0].arm_attack = level.sections[2].arm_attack
+	return l
+
+
+func test_sorting_arm_grabs_player() -> void:
+	var w := _level_world(_arm_level(200))
+	var p := w.players[0]
+	var aimed := false
+	var hit := false
+	for i in 400:
+		w.tick([0, 0, 0, 0])
+		if not w.arms.is_empty() and w.arms[0].phase == GrabArm.Phase.AIM:
+			aimed = true
+		for e in w.events:
+			if e.type == "arm" and e.fighter == p.id:
+				hit = true
+		if hit:
+			break
+	_check(aimed, "Greifarm zielt auf den Helden")
+	_check(hit and p.hp < p.data.max_hp, "Wer stehen bleibt, wird gepackt")
+
+
+func test_sorting_arm_grabs_enemies_too() -> void:
+	var w := _level_world(_arm_level(60))
+	var p := w.players[0]
+	_run(w, 5)
+	var e := _dummy(w, w.camera_x + 420 * FP, 300 * FP)
+	var enemy_hit := false
+	for i in 1500:
+		w.tick([0, 0, 0, 0])
+		p.hp = p.data.max_hp
+		for ev in w.events:
+			if ev.type == "arm" and ev.fighter == e.id:
+				enemy_hit = true
+		if enemy_hit:
+			break
+	_check(enemy_hit, "Greifarm erwischt auch Gegner")
+
+
+func test_elevator_enemies_drop_in() -> void:
+	var wv := WaveData.new()
+	wv.enemies.assign([packer, packer, packer])
+	wv.drop_in = true
+	wv.delay = 1
+	var w := _level_world(_one_section(&"elevator", [wv, _never_wave()]))
+	var spawned_high := false
+	for i in 20:
+		w.tick([0, 0, 0, 0])
+		for f in w.fighters:
+			if f.team == 1 and f.h > 150 * FP:
+				spawned_high = true
+	_check(spawned_high, "Gegner kommen von oben")
+	var on_screen := true
+	for f in w.fighters:
+		if f.team == 1 and (f.x < w.camera_x or f.x > w.camera_x + World.VIEW_W):
+			on_screen = false
+	_check(on_screen, "Und zwar mitten ins Bild")
+	_run(w, 80)
+	var landed := true
+	for f in w.fighters:
+		if f.team == 1 and f.h != 0:
+			landed = false
+	_check(landed, "Nach dem Sprung stehen alle am Boden")
+
+
+func test_boss_section_completes_level() -> void:
+	var wv := WaveData.new()
+	wv.boss = true
+	wv.delay = 1
+	var w := _level_world(_one_section(&"yard", [wv]))
+	_run(w, 5)
+	_check(w.boss != null, "Boss erscheint im Verladehof")
+	var done := _run_until_event(w, "level_complete", 200)
+	_check(done and w.level_complete, "Nach dem Boss ist das Level geschafft")
+	_check(w.boss_defeated, "Boss zählt als besiegt")
+
+
+func test_full_level_is_deterministic() -> void:
+	var inputs := _scripted_inputs(3000)
+	var sums: Array = []
+	var sections: Array = []
+	for run in 2:
+		var w := _level_world(level)
+		w.add_player(1, hero)
+		for i in inputs.size():
+			var bits: Array = inputs[i]
+			# Immer wieder nach rechts, damit das Level vorankommt
+			if (i / 60) % 3 != 0:
+				bits = [bits[0] | InputBits.RIGHT, bits[1] | InputBits.RIGHT, 0, 0]
+			if i % 40 == 0:
+				_kill_enemies(w)
+			w.tick(bits)
+		sums.append(w.checksum())
+		sections.append(w.section_index)
+	_check(sums[0] == sums[1], "Gleiche Eingaben, gleiches Level-Ergebnis")
+	_check(sections[0] >= 1, "Skript kommt über den ersten Abschnitt hinaus (%d)" % sections[0])
