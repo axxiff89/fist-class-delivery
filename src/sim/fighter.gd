@@ -688,6 +688,8 @@ func _step_grab(world: World) -> void:
 			return
 		if data.grab_strike:
 			_grab_strike(world)
+			if grab_target == null:
+				return  # Knie-Stoß hat ausgeknockt, der Gegner ist schon geworfen.
 	_hold_target()
 
 

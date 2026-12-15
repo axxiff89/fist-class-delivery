@@ -169,6 +169,7 @@ func _initialize() -> void:
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
 		"test_continue_halves_tips",
+		"test_knee_ko_throws_without_crash",
 	]
 	for t in tests:
 		_current = t
@@ -700,6 +701,22 @@ func test_grab_and_knee() -> void:
 		_press(w, InputBits.ATTACK)
 	_run(w, 8)
 	_check(d.state == Fighter.State.LAUNCHED or d.state == Fighter.State.KNOCKDOWN, "Nach %d Knie-Stößen folgt automatisch der Wurf" % Fighter.GRAB_MAX_STRIKES)
+
+
+## Gefunden vom Playtest-Bot: Ein Knie-Stoß, der ausknockt, wirft den
+## Gegner, danach darf der Griff nicht mehr auf ihn zugreifen.
+func test_knee_ko_throws_without_crash() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_run(w, Fighter.GRAB_START_DELAY)
+	d.hp = 1
+	_press(w, InputBits.ATTACK)
+	_check(p.grab_target == null and p.state != Fighter.State.GRAB, "Griff endet mit dem Wurf")
+	_run(w, 5)
+	_check(d.hp == 0 and d.state in [Fighter.State.LAUNCHED, Fighter.State.KNOCKDOWN, Fighter.State.DEAD],
+			"Ausgeknockter Gegner fliegt")
 
 
 func test_throw_hits_other_enemy() -> void:

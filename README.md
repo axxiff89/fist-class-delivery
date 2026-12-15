@@ -204,6 +204,21 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   unberührt. Musik wechselt je nach Bildschirm und Boss.
 - Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
 
+## Probelauf mit Bots
+
+```sh
+godot --headless --path . --script res://tools/playtest/run_playtest.gd
+godot --headless --path . --script res://tools/playtest/run_playtest.gd -- 0 v   # nur Hilde, mit Boss-Verlauf
+```
+
+`PlaytestBot` (tools/playtest/playtest_bot.gd) spielt einen Helden wie ein
+durchschnittlicher Mensch: läuft zum nächsten Gegner, haut Combos, nutzt Spezial
+und Super, weicht aus, geht Schilden und dem Stapler aus dem Weg, schlägt Kisten
+zurück und belebt Mitspieler. Der Probelauf spielt das Verteilzentrum mit
+mehreren Helden-Kombinationen und Seeds durch und meldet Dauer je Abschnitt,
+Bossphasen, verlorene Leben, Game over, K.o.s, Combos und wer am meisten
+trifft (auch als JSON). Er läuft in der CI mit, damit Abstürze auffallen.
+
 ## Tests
 
 ```sh

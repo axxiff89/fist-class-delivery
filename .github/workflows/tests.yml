@@ -24,4 +24,14 @@ jobs:
         run: ./godot --headless --import --path .
 
       - name: Tests ausführen
-        run: ./godot --headless --path . --script res://tests/run_tests.gd
+        run: |
+          set -o pipefail
+          ./godot --headless --path . --script res://tests/run_tests.gd 2>&1 | tee test.log
+          # Laufzeitfehler brechen einen Test ab, ohne dass eine Prüfung fehlschlägt.
+          if grep -q "SCRIPT ERROR" test.log; then echo "::error::Skriptfehler während der Tests"; exit 1; fi
+
+      - name: Probelauf mit Bots
+        run: |
+          set -o pipefail
+          ./godot --headless --path . --script res://tools/playtest/run_playtest.gd 2>&1 | tee playtest.log
+          if grep -q "SCRIPT ERROR" playtest.log; then echo "::error::Skriptfehler im Probelauf"; exit 1; fi
