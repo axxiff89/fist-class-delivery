@@ -130,6 +130,8 @@ var thrown_safe: bool = false
 var carry_target: Fighter
 var carried_by: Fighter
 var revive_target: Fighter
+## Verbleibende Leben (nur Spieler, inklusive dem aktuellen).
+var lives: int = 0
 
 var combo_hits: int = 0
 var combo_timer: int = 0
@@ -325,12 +327,16 @@ func step(world: World) -> void:
 			if state_timer <= 0:
 				if hp <= 0 and team != 0:
 					_set_state(State.DEAD)
-				elif hp <= 0 and world.on_player_down(self):
-					_set_state(State.DOWNED)
-					vx = 0
+				elif hp <= 0:
+					match world.on_player_down(self):
+						World.Down.WAIT:
+							_set_state(State.DOWNED)
+							vx = 0
+						World.Down.OUT:
+							knock_out()
+						_:
+							respawn_from_downed()
 				else:
-					if hp <= 0:
-						hp = data.max_hp  # Prototyp: Wer allein fällt, steht mit voller Energie auf.
 					_set_state(State.GETUP)
 					state_timer = data.getup_frames
 		State.GETUP:
@@ -870,11 +876,20 @@ func _step_revive(world: World) -> void:
 		world.events.append({"type": "revive", "x": t.x, "y": t.y, "h": t.data.body_height * World.FP, "fighter": t.id})
 
 
-## Wird von World aufgerufen, wenn alle gleichzeitig am Boden liegen.
+## Steht mit voller Energie wieder auf (verbrauchtes Leben, Weitermachen).
 func respawn_from_downed() -> void:
 	hp = data.max_hp
+	vx = 0
 	_set_state(State.GETUP)
 	state_timer = data.getup_frames
+	invuln_timer = World.RESPAWN_INVULN
+
+
+## Spieler ohne Leben: bleibt liegen, bis weitergemacht wird.
+func knock_out() -> void:
+	hp = 0
+	vx = 0
+	_set_state(State.DEAD)
 
 
 # --- Bewegung ---------------------------------------------------------------
@@ -1022,4 +1037,4 @@ func checksum_into(acc: PackedInt64Array) -> void:
 		combo_hits, energy, invuln_timer, grab_strikes, grab_cooldown,
 		grab_target.id if grab_target else 0, 1 if thrown_attack else 0,
 		super_meter, buffer_super, buffer_taunt, buff_timer, thrown_target_team, 1 if thrown_safe else 0,
-		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0]))
+		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives]))

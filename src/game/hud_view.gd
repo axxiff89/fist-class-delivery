@@ -84,8 +84,13 @@ func _draw() -> void:
 				draw_rect(Rect2(x + 5 + 140 * seg * Fighter.SUPER_MAX / cap, 35, 1, 6), Color.WHITE)
 			if full:
 				draw_string(font, Vector2(x + 110, 15), tr("SUPER!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
+		# Leben als kleine Herzen unter der Leiste
+		for k in p.lives:
+			_heart(Vector2(x + 4 + k * 9, 46), Color("e06fa8"))
+		if p.lives == 0:
+			draw_string(font, Vector2(x + 4, 54), tr("RAUS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("e04848"))
 		if p.combo_hits >= 2:
-			draw_string(font, Vector2(x + 4, 58), tr("%d TREFFER %s") % [p.combo_hits, combo_rank(p.combo_hits)],
+			draw_string(font, Vector2(x + 4, 68), tr("%d TREFFER %s") % [p.combo_hits, combo_rank(p.combo_hits)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd23f"))
 
 	# Boss-Leiste unten
@@ -132,6 +137,15 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 180), tr("PAUSE"), HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color.WHITE)
 
 
+## Pixel-Herz, 7x6.
+func _heart(pos: Vector2, color: Color) -> void:
+	var rows := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "#":
+				draw_rect(Rect2(pos + Vector2(x, y), Vector2.ONE), color)
+
+
 func _draw_results(font: Font) -> void:
 	draw_rect(Rect2(40, 50, 560, 260), Color(0.05, 0.03, 0.1, 0.9))
 	draw_string(font, Vector2(40, 76), tr("LIEFERUNG ABGESCHLOSSEN"), HORIZONTAL_ALIGNMENT_CENTER, 560, 18, Color("ffd23f"))
@@ -167,5 +181,8 @@ func _draw_results(font: Font) -> void:
 			draw_string(font, Vector2(56, 262 + i * 12), "%s %s (+%d)" % ["[x]" if done else "[ ]",
 					tr(world.level.orders[i].text), world.level.orders[i].tips], HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
 					Color("7cc46a") if done else Color(1, 1, 1, 0.6))
+	if world.continues > 0:
+		draw_string(font, Vector2(56, 300), tr("Weitergemacht: %d× (Trinkgeld halbiert)") % world.continues,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("e06fa8"))
 	draw_string(font, Vector2(40, 300), tr("Trinkgeld gesamt: %d") % _results_tips,
 			HORIZONTAL_ALIGNMENT_RIGHT, 548, 10, Color("ffd23f"))

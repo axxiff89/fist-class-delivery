@@ -47,6 +47,13 @@ const SHIP_EDGE := 24 * FP
 enum LevelPhase { NONE, ADVANCE, FIGHT, CLEAR, COMPLETE }
 
 ## Trinkgeld pro K.o. (Boss extra).
+## Leben pro Spieler (inklusive dem aktuellen) und nach dem Weitermachen.
+const START_LIVES := 3
+## Unverwundbar nach einem verbrauchten Leben.
+const RESPAWN_INVULN := 90
+## Ergebnis von on_player_down.
+enum Down { GET_UP, WAIT, OUT }
+
 const TIP_PER_KO := 2
 const TIP_BOSS := 50
 
@@ -85,6 +92,10 @@ var section_index: int = -1
 var section_wave: int = 0
 var arms: Array[GrabArm] = []
 var level_complete: bool = false
+## Alle Spieler ohne Leben: Lieferung gescheitert (bis zum Weitermachen).
+var game_over: bool = false
+## So oft wurde in diesem Level weitergemacht (halbiert das Trinkgeld).
+var continues: int = 0
 
 ## Statistik je Spieler-Slot (bleibt, auch wenn der Spieler geht).
 var stats: Array[PlayerStats] = [null, null, null, null]
@@ -118,6 +129,7 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 	_next_id += 1
 	f.slot = slot
 	f.fragile = modifier_fragile
+	f.lives = START_LIVES
 	players[slot] = f
 	if stats[slot] == null:
 		stats[slot] = PlayerStats.new()
@@ -156,6 +168,8 @@ func enemy_count() -> int:
 ## inputs: eine Bitmaske je Spieler-Slot (InputBits).
 func tick(inputs: Array) -> void:
 	events.clear()
+	if game_over:
+		return  # Alles steht still, bis weitergemacht wird.
 	tick_count += 1
 	for slot in MAX_PLAYERS:
 		var p := players[slot]
@@ -493,16 +507,52 @@ func _coop_partner(a: Fighter) -> Fighter:
 	return best if best_rank < 3 else null
 
 
-## Ein Spieler hat keine Energie mehr. true = er bleibt liegen und wartet auf
-## Hilfe. Liegen alle, stehen alle wieder auf (Prototyp, noch kein Game Over).
-func on_player_down(f: Fighter) -> bool:
+## Ein Spieler hat keine Energie mehr.
+## - Steht noch ein Mitspieler: liegen bleiben und auf Hilfe warten (WAIT).
+## - Liegen alle: Wer noch ein Leben übrig hat, steht mit voller Energie auf
+##   (GET_UP, kostet ein Leben), wer keins hat, ist raus (OUT).
+## - Steht danach niemand mehr: Game over.
+func on_player_down(f: Fighter) -> Down:
 	for p in players:
 		if p != null and p != f and p.is_standing():
-			return true
+			return Down.WAIT
+	var result := Down.OUT
+	var anyone := false
 	for p in players:
-		if p != null and p != f and p.state == Fighter.State.DOWNED:
+		if p == null or (p != f and p.state != Fighter.State.DOWNED):
+			continue
+		if p.lives > 1:
+			p.lives -= 1
+			anyone = true
+			events.append({"type": "life_lost", "x": p.x, "y": p.y, "h": p.data.body_height * FP,
+				"fighter": p.id, "lives": p.lives})
+			if p == f:
+				result = Down.GET_UP
+			else:
+				p.respawn_from_downed()
+		else:
+			p.lives = 0
+			if p != f:
+				p.knock_out()
+	if not anyone:
+		game_over = true
+		events.append({"type": "game_over", "x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
+	return result
+
+
+## Weitermachen nach dem Game over: alle stehen mit vollen Leben wieder auf.
+func continue_game() -> void:
+	if not game_over:
+		return
+	game_over = false
+	continues += 1
+	for p in players:
+		if p == null:
+			continue
+		p.lives = START_LIVES
+		if p.state in [Fighter.State.DEAD, Fighter.State.DOWNED, Fighter.State.KNOCKDOWN] or p.hp <= 0:
 			p.respawn_from_downed()
-	return false
+	events.append({"type": "continue", "x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
 
 
 ## Sucht einen Gegner direkt vor `f` (in Laufrichtung dir), der gepackt werden kann.
@@ -880,7 +930,7 @@ func orders_completed() -> int:
 func checksum() -> int:
 	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer,
 		boss.id if boss else 0, 1 if boss_defeated else 0, level_phase, section_index, section_wave,
-		1 if level_complete else 0, 1 if modifier_fragile else 0])
+		1 if level_complete else 0, 1 if modifier_fragile else 0, 1 if game_over else 0, continues])
 	for a in arms:
 		a.checksum_into(acc)
 	for st in stats:

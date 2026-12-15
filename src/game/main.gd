@@ -28,7 +28,7 @@ var progress := Progress.load_from()
 ## Basis-Held je Slot (für Fortschritt), null = frei.
 var heroes: Array = [null, null, null, null]
 var _results_shown := false
-enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS }
+enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS, GAME_OVER }
 var screen: Screen = Screen.TITLE
 var menus: Menus
 var audio: GameAudio
@@ -95,7 +95,7 @@ func _reset() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	hud.visible = screen in [Screen.PLAYING, Screen.PAUSED, Screen.RESULTS]
+	hud.visible = screen in [Screen.PLAYING, Screen.PAUSED, Screen.RESULTS, Screen.GAME_OVER]
 	audio.play_music(_music_track())
 	audio.duck(screen == Screen.PAUSED)
 	match screen:
@@ -104,7 +104,7 @@ func _physics_process(_delta: float) -> void:
 				_start_game()
 			_sync_views()
 			return
-		Screen.TITLE, Screen.SHOP, Screen.OPTIONS, Screen.PAUSED:
+		Screen.TITLE, Screen.SHOP, Screen.OPTIONS, Screen.PAUSED, Screen.GAME_OVER:
 			_sync_views()
 			return
 		Screen.PLAYING:
@@ -117,6 +117,8 @@ func _physics_process(_delta: float) -> void:
 	step_once = false
 	world.tick(router.read_all())
 	audio.observe(world)
+	if world.game_over:
+		_game_over()
 	for e in world.events:
 		if e.type == "hit":
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.strength)
@@ -162,6 +164,9 @@ func _physics_process(_delta: float) -> void:
 			hud.show_banner("%d  %s" % [e.index + 1, tr(e.title).to_upper()])
 		elif e.type == "section_clear":
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), tr("GESCHAFFT!"), Color("7cc46a"), 20)
+		elif e.type == "life_lost":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10),
+					tr("NOCH %d LEBEN") % e.lives if e.lives != 1 else tr("LETZTES LEBEN!"), Color("e06fa8"), 12)
 		elif e.type == "level_complete":
 			hud.show_banner(tr("VERTEILZENTRUM GESCHAFFT!"))
 			_finish_level()
@@ -231,7 +236,15 @@ func _start_game() -> void:
 	menus.hide_all()
 
 
+func _game_over() -> void:
+	screen = Screen.GAME_OVER
+	audio.play_music(_music_track())
+	menus.show_game_over()
+
+
 func _music_track() -> StringName:
+	if screen == Screen.GAME_OVER:
+		return &""
 	if screen in [Screen.PLAYING, Screen.PAUSED]:
 		return &"boss" if world.boss != null and world.boss.is_alive() else &"level"
 	return &"menu"
@@ -304,6 +317,10 @@ func _on_menu(act: String) -> void:
 			menus.show_options(parts[0])
 		"resume":
 			_pause(false)
+		"continue":
+			world.continue_game()
+			screen = Screen.PLAYING
+			menus.hide_all()
 		"restart":
 			_reset()
 			screen = Screen.PLAYING
