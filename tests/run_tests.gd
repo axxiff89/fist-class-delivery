@@ -122,6 +122,21 @@ func _init() -> void:
 		"test_elevator_enemies_drop_in",
 		"test_boss_section_completes_level",
 		"test_full_level_is_deterministic",
+		"test_ko_is_credited_with_tips",
+		"test_combo_builds_style",
+		"test_parry_is_counted",
+		"test_band_throw_counts_for_thrower",
+		"test_shipped_enemy_credits_last_hitter",
+		"test_order_combo_completes",
+		"test_order_band_throws_completes",
+		"test_order_no_damage_section",
+		"test_fragile_modifier_one_hit",
+		"test_super_segments_store_two_supers",
+		"test_special_up_needs_unlock",
+		"test_progress_levels_from_xp",
+		"test_progress_builds_levelled_hero",
+		"test_progress_award_and_save_roundtrip",
+		"test_progress_costumes_and_modifier",
 	]
 	for t in tests:
 		_current = t
@@ -1674,3 +1689,227 @@ func test_full_level_is_deterministic() -> void:
 		sections.append(w.section_index)
 	_check(sums[0] == sums[1], "Gleiche Eingaben, gleiches Level-Ergebnis")
 	_check(sections[0] >= 1, "Skript kommt über den ersten Abschnitt hinaus (%d)" % sections[0])
+
+
+# --- Fortschritt --------------------------------------------------------------
+
+func _jab_until_dead(w: World, p: Fighter, e: Fighter, max_ticks: int = 600) -> void:
+	for i in max_ticks:
+		if not e.is_alive():
+			break
+		w.tick([InputBits.ATTACK if i % 8 == 0 else 0, 0, 0, 0])
+
+
+func test_ko_is_credited_with_tips() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 36 * FP, p.y)
+	e.hp = 3
+	var ko := false
+	for i in 60:
+		w.tick([InputBits.ATTACK if i == 0 else 0, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "ko" and ev.slot == 0:
+				ko = true
+	_check(ko and w.stats[0].kos == 1, "K.o. zählt für Spieler 1")
+	_check(w.stats[0].tips == World.TIP_PER_KO, "K.o. gibt Trinkgeld")
+
+
+func test_combo_builds_style() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 36 * FP, p.y)
+	e.hp = 999
+	for i in 60:
+		w.tick([InputBits.ATTACK if i % 6 == 0 else 0, 0, 0, 0])
+	_check(w.stats[0].max_combo >= 3, "Längste Combo wird gemerkt (%d)" % w.stats[0].max_combo)
+	_check(w.stats[0].style >= 1 + 2 + 3, "Längere Combos geben mehr Stilpunkte (%d)" % w.stats[0].style)
+
+
+func test_parry_is_counted() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 40 * FP, p.y)
+	e.facing = -1
+	e.start_attack(packer.combo_start)
+	var parried := false
+	for i in 40:
+		var bits := 0
+		if e.attack_frame == e.attack.first_active_frame() - 2 and not parried:
+			bits = InputBits.DODGE
+		w.tick([bits, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "parry":
+				parried = true
+		if e.attack == null:
+			break
+	_check(parried and w.stats[0].parries == 1, "Parade wird gezählt")
+
+
+func test_band_throw_counts_for_thrower() -> void:
+	var w := _conveyor_world()
+	var p := w.players[0]
+	var e := _dummy(w, w.camera_x + 400 * FP, 280 * FP)
+	e.take_hit(p, hero.throw_attack, 1)
+	e.thrown_attack = hero.throw_attack
+	e.thrown_by = p
+	_run(w, 120)
+	_check(w.stats[0].band_throws == 1, "Bandwurf zählt für den Werfer")
+
+
+func test_shipped_enemy_credits_last_hitter() -> void:
+	var w := _conveyor_world()
+	var p := w.players[0]
+	var e := _dummy(w, w.camera_x + 60 * FP, 280 * FP)
+	w.register_hit(p, e, hero.throw_attack)
+	e.take_hit(p, hero.throw_attack, -1)
+	_run(w, 200)
+	_check(w.stats[0].shipped == 1 and w.stats[0].kos == 1, "Versand zählt als K.o. für den letzten Treffer")
+
+
+func test_order_combo_completes() -> void:
+	var w := _level_world(level)
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 36 * FP, p.y)
+	var idx := -1
+	for i in level.orders.size():
+		if level.orders[i].kind == "combo":
+			idx = i
+	p.combo_hits = level.orders[idx].target - 1
+	p.combo_timer = Fighter.COMBO_TIMEOUT
+	var tips0 := w.stats[0].tips
+	var done := false
+	for i in 30:
+		w.tick([InputBits.ATTACK if i == 0 else 0, 0, 0, 0])
+		for ev in w.events:
+			if ev.type == "order_done" and ev.index == idx:
+				done = true
+	_check(done and w.orders_done[idx], "Combo-Auftrag erledigt")
+	_check(w.stats[0].tips == tips0 + level.orders[idx].tips, "Auftrag gibt Extra-Trinkgeld")
+
+
+func test_order_band_throws_completes() -> void:
+	var w := _conveyor_world()
+	w.orders_done.assign([false, false, false])
+	w.level = level
+	var idx := 2
+	_check(level.orders[idx].kind == "band_throws", "Dritter Auftrag: Bandwürfe")
+	w.stats[0].band_throws = level.orders[idx].target - 1
+	var p := w.players[0]
+	var e := _dummy(w, w.camera_x + 400 * FP, 280 * FP)
+	e.take_hit(p, hero.throw_attack, 1)
+	e.thrown_attack = hero.throw_attack
+	e.thrown_by = p
+	_run(w, 120)
+	_check(w.orders_done[idx], "Fünfter Bandwurf erledigt den Auftrag")
+
+
+func test_order_no_damage_section() -> void:
+	var w := _level_world(level)
+	_check(_run_until_event(w, "section_clear", 1500), "Abschnitt geschafft")
+	_check(w.orders_done[0], "Ohne Schaden: Auftrag erledigt")
+	var w2 := _level_world(level)
+	w2.players[0].take_hit(w2.players[0], packer.combo_start, 1)
+	_run_until_event(w2, "section_clear", 1500)
+	_check(not w2.orders_done[0], "Mit Schaden: kein Auftrag")
+
+
+func test_fragile_modifier_one_hit() -> void:
+	var w := World.new(42)
+	w.modifier_fragile = true
+	w.boss_phases.assign(fritz)
+	w.add_player(0, hero)
+	var p := w.players[0]
+	var e := _dummy(w, p.x + 36 * FP, p.y)
+	_run(w, 20, InputBits.ATTACK)
+	_check(e.hp == 0, "Zerbrechliche Ware: ein Treffer reicht")
+	p.take_hit(e, packer.combo_start, 1)
+	_check(p.hp == 0, "Gilt auch für den Helden")
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	b.take_hit(p, hero.combo_start, 1)
+	_check(b.hp == b.data.max_hp - hero.combo_start.damage * 3, "Boss nimmt dreifachen Schaden")
+
+
+func test_super_segments_store_two_supers() -> void:
+	var d: FighterData = hero.duplicate()
+	d.super_segments = 2
+	var w := World.new(42)
+	w.add_player(0, d)
+	var p := w.players[0]
+	p.add_meter(500)
+	_check(p.super_meter == 2 * Fighter.SUPER_MAX, "Zwei Segmente fassen zwei Supers")
+	w.tick([InputBits.SPECIAL | InputBits.JUMP, 0, 0, 0])
+	_check(p.super_meter == Fighter.SUPER_MAX, "Ein Super kostet ein Segment")
+	var w1 := _world_with_hero()
+	w1.players[0].add_meter(500)
+	_check(w1.players[0].super_meter == Fighter.SUPER_MAX, "Ohne Level-up nur ein Segment")
+
+
+func test_special_up_needs_unlock() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.energy = 100
+	w.tick([InputBits.SPECIAL | InputBits.UP, 0, 0, 0])
+	_check(p.attack == hero.special, "Ohne Freischaltung: normaler Spezial")
+	var prog := Progress.new()
+	prog.hero_xp[Progress.hero_key(hero)] = Progress.LEVEL_XP[2]
+	var w2 := World.new(42)
+	w2.add_player(0, prog.build_hero(hero))
+	var p2 := w2.players[0]
+	p2.energy = 100
+	w2.tick([InputBits.SPECIAL | InputBits.UP, 0, 0, 0])
+	_check(p2.attack != null and p2.attack.id == &"hero_special_up", "Stufe 3: Spezial + oben = Paketschleuder")
+
+
+func test_progress_levels_from_xp() -> void:
+	_check(Progress.level_for_xp(0) == 1, "Start auf Stufe 1")
+	_check(Progress.level_for_xp(Progress.LEVEL_XP[1]) == 2, "Stufe 2 ab %d" % Progress.LEVEL_XP[1])
+	_check(Progress.level_for_xp(99999) == 4, "Höchststufe im Slice ist 4")
+	_check(Progress.xp_to_next(Progress.LEVEL_XP[1] - 10) == 10, "Rest bis zur nächsten Stufe")
+
+
+func test_progress_builds_levelled_hero() -> void:
+	var prog := Progress.new()
+	var base := prog.build_hero(hero)
+	_check(base.max_hp == hero.max_hp and base.special_up == null and base.super_segments == 1, "Stufe 1 = Grundwerte")
+	prog.hero_xp[Progress.hero_key(hero)] = Progress.LEVEL_XP[3]
+	var top := prog.build_hero(hero)
+	_check(top.max_hp == hero.max_hp + 20, "Stufe 2: mehr Lebensenergie")
+	_check(top.special_up != null, "Stufe 3: zweiter Spezial")
+	_check(top.super_segments == 2, "Stufe 4: zweites Super-Segment")
+	_check(hero.max_hp == 100 and hero.special_up == null, "Basisdaten bleiben unverändert")
+
+
+func test_progress_award_and_save_roundtrip() -> void:
+	var w := _level_world(level)
+	w.stats[0].kos = 12
+	w.stats[0].tips = 30
+	w.orders_done[0] = true
+	var prog := Progress.new()
+	var res := prog.award(w, [hero, null, null, null])
+	var expect := 12 * 10 + Progress.ORDER_XP
+	_check(res.size() == 1 and res[0].xp == expect, "Erfahrung aus K.o.s und Auftrag (%d)" % res[0].xp)
+	_check(res[0].level == 2 and res[0].unlocked.size() == 1, "Stufenaufstieg wird gemeldet")
+	_check(prog.tips == 30, "Trinkgeld landet in der Kasse")
+	var path := "user://test_progress.cfg"
+	prog.tips += 100
+	_check(prog.buy_costume(hero, &"rallye"), "Kostüm gekauft")
+	_check(prog.save(path) == OK, "Speichern klappt")
+	var loaded := Progress.load_from(path)
+	_check(loaded.xp_of(hero) == expect and loaded.tips == prog.tips, "Laden liefert denselben Stand")
+	_check(loaded.owns_costume(hero, &"rallye"), "Kostüme bleiben gekauft")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_progress_costumes_and_modifier() -> void:
+	var prog := Progress.new()
+	prog.tips = 100
+	_check(not prog.buy_costume(hero, &"nachtschicht"), "Zu teuer: kein Kauf")
+	_check(prog.buy_costume(hero, &"rallye") and prog.tips == 40, "Kostüm kaufen kostet Trinkgeld")
+	_check(not prog.buy_costume(hero, &"rallye"), "Doppelt kaufen geht nicht")
+	_check(prog.select_costume(hero, &"rallye"), "Gekauftes Kostüm wählbar")
+	_check(prog.build_hero(hero).costume_color == hero.costumes[0].color, "Kostüm ändert die Farbe")
+	_check(not prog.select_costume(hero, &"nachtschicht"), "Fremdes Kostüm nicht wählbar")
+	_check(not prog.set_modifier(&"fragile", true), "Modifikator erst kaufen")
+	prog.tips = 200
+	_check(prog.buy_modifier(&"fragile") and prog.set_modifier(&"fragile", true), "Modifikator kaufen und einschalten")

@@ -23,6 +23,8 @@ func sync() -> void:
 
 func _base_color() -> Color:
 	if fighter.slot >= 0:
+		if fighter.data.costume_color.a > 0.0:
+			return fighter.data.costume_color
 		return PLAYER_COLORS[fighter.slot]
 	return fighter.data.color
 

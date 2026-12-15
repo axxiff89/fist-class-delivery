@@ -1,26 +1,62 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_q7cri"]
-[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_oekxr"]
-[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="3_m0u3t"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_54m3j"]
-[ext_resource type="Resource" path="res://data/attacks/hero_special_spin.tres" id="5_oe8cc"]
-[ext_resource type="Resource" path="res://data/attacks/hero_super_rush.tres" id="6_s35m2"]
-[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="7_dtvhb"]
-[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="8_16xii"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_54m3j"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_oe8cc"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="3_s35m2"]
+[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="4_dtvhb"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="5_16xii"]
+[ext_resource type="Resource" path="res://data/attacks/hero_special_up.tres" id="6_s67gs"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="7_nqur4"]
+[ext_resource type="Resource" path="res://data/attacks/hero_special_spin.tres" id="8_p0n04"]
+[ext_resource type="Resource" path="res://data/attacks/hero_super_rush.tres" id="9_31k64"]
+[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="10_k22ut"]
+[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="11_r71es"]
+
+[sub_resource type="Resource" id="Resource_tbq52"]
+script = ExtResource("3_s35m2")
+id = &"rallye"
+display_name = "Rallye-Rot"
+price = 60
+color = Color(0.8509804, 0.27058825, 0.22745098, 1)
+
+[sub_resource type="Resource" id="Resource_rdiik"]
+script = ExtResource("3_s35m2")
+id = &"nachtschicht"
+display_name = "Nachtschicht"
+price = 120
+color = Color(0.2901961, 0.43529412, 0.64705884, 1)
+
+[sub_resource type="Resource" id="Resource_2fp3j"]
+script = ExtResource("5_16xii")
+text = "+20 Lebensenergie"
+max_hp_bonus = 20
+
+[sub_resource type="Resource" id="Resource_5cgx8"]
+script = ExtResource("5_16xii")
+level = 3
+text = "Neuer Move: Paketschleuder (Spezial + oben)"
+special_up = ExtResource("6_s67gs")
+
+[sub_resource type="Resource" id="Resource_h4iip"]
+script = ExtResource("5_16xii")
+level = 4
+text = "Zweites Segment der Super-Leiste"
+super_segments = 2
 
 [resource]
-script = ExtResource("4_54m3j")
+script = ExtResource("7_nqur4")
 display_name = "Testfigur"
 gravity = 0.42
 color = Color(0.9098039, 0.6392157, 0.23921569, 1)
-combo_start = ExtResource("2_oekxr")
-air_attack = ExtResource("1_q7cri")
-special = ExtResource("5_oe8cc")
-super_attack = ExtResource("6_s35m2")
+combo_start = ExtResource("2_oe8cc")
+air_attack = ExtResource("1_54m3j")
+special = ExtResource("8_p0n04")
+super_attack = ExtResource("9_31k64")
+level_ups = Array[ExtResource("5_16xii")]([SubResource("Resource_2fp3j"), SubResource("Resource_5cgx8"), SubResource("Resource_h4iip")])
+costumes = Array[ExtResource("3_s35m2")]([SubResource("Resource_tbq52"), SubResource("Resource_rdiik")])
 can_coop = true
-team_throw_attack = ExtResource("7_dtvhb")
+team_throw_attack = ExtResource("10_k22ut")
 can_dodge = true
 can_grab = true
-grab_strike = ExtResource("3_m0u3t")
-throw_attack = ExtResource("8_16xii")
+grab_strike = ExtResource("4_dtvhb")
+throw_attack = ExtResource("11_r71es")

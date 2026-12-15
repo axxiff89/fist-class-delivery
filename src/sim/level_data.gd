@@ -5,6 +5,8 @@ extends Resource
 
 @export var title: String = "Level"
 @export var sections: Array[SectionData] = []
+## Drei Lieferaufträge (Bonusziele).
+@export var orders: Array[OrderData] = []
 
 
 func total_length() -> int:

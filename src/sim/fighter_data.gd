@@ -21,6 +21,8 @@ extends Resource
 @export var body_depth: int = 5
 ## Platzhalterfarbe, bis es Sprites gibt.
 @export var color: Color = Color(0.85, 0.55, 0.3)
+## Gewähltes Kostüm (Alpha 0 = keins, dann Spielerfarbe).
+@export var costume_color: Color = Color(0, 0, 0, 0)
 
 @export_group("Angriffe")
 @export var combo_start: AttackData
@@ -29,6 +31,16 @@ extends Resource
 @export var special: AttackData
 ## Super-Angriff (Spezial + Sprung, kostet eine volle Super-Leiste).
 @export var super_attack: AttackData
+## Zweiter Spezialangriff (Spezial + oben), wird per Level-up freigeschaltet.
+@export var special_up: AttackData
+## Segmente der Super-Leiste (jedes = ein Super).
+@export var super_segments: int = 1
+
+@export_group("Fortschritt")
+## Stufenaufstiege dieses Helden (Stufe 2, 3, ...).
+@export var level_ups: Array[LevelUpData] = []
+## Kostüme (Farbvarianten), mit Trinkgeld freizuschalten.
+@export var costumes: Array[CostumeData] = []
 
 @export_group("Spott und Koop")
 ## Kann Spott und Koop-Moves (High-Five, Teamwurf, Wiederbeleben).
