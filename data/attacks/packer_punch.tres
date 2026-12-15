@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_bs3ds"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_eejdv"]
+
+[sub_resource type="Resource" id="Resource_x0j5n"]
+script = ExtResource("1_bs3ds")
+frame_start = 16
+frame_end = 19
+offset_x = 24
+width = 32
+height = 20
+
+[resource]
+script = ExtResource("2_eejdv")
+id = &"packer_punch"
+total_frames = 40
+hitboxes = Array[ExtResource("1_bs3ds")]([SubResource("Resource_x0j5n")])
+damage = 8
+hitstun = 20
+hitstop = 5
+knockback_x = 2.5
+move_x = 1.5
+move_frames = 18
+cancel_start = 99

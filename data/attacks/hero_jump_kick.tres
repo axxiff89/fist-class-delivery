@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_i2dn5"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_eib2v"]
+
+[sub_resource type="Resource" id="Resource_rqp6d"]
+script = ExtResource("1_i2dn5")
+frame_start = 4
+frame_end = 16
+offset_x = 18
+offset_h = 14
+width = 30
+height = 26
+depth = 10
+
+[resource]
+script = ExtResource("2_eib2v")
+id = &"hero_jump_kick"
+total_frames = 26
+hitboxes = Array[ExtResource("1_i2dn5")]([SubResource("Resource_rqp6d")])
+is_air = true
+damage = 6
+hitstun = 20
+hitstop = 5
+knockback_x = 2.5
+knockback_h = 2.5
+cancel_start = 99

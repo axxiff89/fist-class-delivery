@@ -1,0 +1,59 @@
+@tool
+class_name AttackData
+extends Resource
+## Ein Angriff als Daten. Neue Moves entstehen im Inspector, nicht im Code.
+##
+## Geschwindigkeiten in Pixel pro Tick (60 Ticks = 1 Sekunde). Sie werden beim
+## Start eines Angriffs einmal in Festkomma-Zahlen umgerechnet.
+
+@export var id: StringName = &"attack"
+## Gesamtlänge in Frames (Anlauf + aktiv + Erholung).
+@export var total_frames: int = 16
+@export var hitboxes: Array[HitboxData] = []
+## Luftangriff: endet bei der Landung.
+@export var is_air: bool = false
+
+@export_group("Treffer")
+@export var damage: int = 5
+## Frames, die das Ziel nach dem Treffer handlungsunfähig ist.
+@export var hitstun: int = 16
+## Frames, die Angreifer und Ziel beim Treffer einfrieren.
+@export_range(0, 20) var hitstop: int = 4
+## Rückstoß in Blickrichtung des Angreifers (px/Tick).
+@export var knockback_x: float = 1.0
+## Wurf nach oben (px/Tick). Negativ schmettert Ziele in der Luft zu Boden.
+@export var knockback_h: float = 0.0
+## Ziel geht zu Boden, statt nur zu taumeln.
+@export var knockdown: bool = false
+## Bildschirmwackeln in Pixeln (0 = keins).
+@export var screen_shake: int = 0
+
+@export_group("Bewegung")
+## Vorwärtsschritt während des Angriffs (px/Tick).
+@export var move_x: float = 0.0
+## Wie viele Frames ab Start der Vorwärtsschritt dauert.
+@export var move_frames: int = 0
+
+@export_group("Combo")
+## Ab diesem Frame darf eine gepufferte Eingabe die nächste Stufe starten.
+@export var cancel_start: int = 8
+## Nächste Combo-Stufe ohne Richtung. Leer = Ende der Kette.
+@export var next: AttackData
+## Varianten je nach Richtung beim Drücken (leer = next).
+@export var next_forward: AttackData
+@export var next_up: AttackData
+@export var next_down: AttackData
+
+
+func first_active_frame() -> int:
+	var first := total_frames
+	for hb in hitboxes:
+		first = mini(first, hb.frame_start)
+	return first
+
+
+func is_active(frame: int) -> bool:
+	for hb in hitboxes:
+		if hb.is_active(frame):
+			return true
+	return false

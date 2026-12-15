@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_qxnrt"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_ranpw"]
+
+[sub_resource type="Resource" id="Resource_1r577"]
+script = ExtResource("1_qxnrt")
+frame_start = 5
+frame_end = 8
+offset_x = 16
+width = 30
+height = 40
+depth = 10
+
+[resource]
+script = ExtResource("2_ranpw")
+id = &"hero_finisher_up"
+total_frames = 28
+hitboxes = Array[ExtResource("1_qxnrt")]([SubResource("Resource_1r577")])
+damage = 8
+hitstun = 30
+hitstop = 6
+knockback_x = 0.5
+knockback_h = 8.0
+knockdown = true
+screen_shake = 2
+move_x = 1.0
+move_frames = 5
+cancel_start = 12
