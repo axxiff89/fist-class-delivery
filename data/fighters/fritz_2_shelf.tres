@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_74jsb"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_bqma0"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_crate_drop.tres" id="3_kcu4k"]
+
+[resource]
+script = ExtResource("2_bqma0")
+display_name = "Fritz Gabelmann"
+max_hp = 300
+walk_speed_x = 2.6
+walk_speed_y = 1.2
+body_width = 40
+body_height = 80
+body_depth = 10
+color = Color(0.8509804, 0.54901963, 0.16862746, 1)
+combo_start = ExtResource("1_74jsb")
+special = ExtResource("3_kcu4k")
+hover_height = 60
+heavy = true
+look = &"shelf"
+stay_on_screen = true

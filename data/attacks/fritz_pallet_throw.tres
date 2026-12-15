@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_ntlbf"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_pallet_impact.tres" id="2_8gbpn"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_vdep6"]
+
+[resource]
+script = ExtResource("3_vdep6")
+id = &"fritz_pallet_throw"
+total_frames = 44
+projectile_frame = 18
+projectile_impact = ExtResource("2_8gbpn")
+projectile_reflectable = false
+projectile_offset_x = 30
+projectile_offset_h = 50
+projectile_vx = 4.0
+projectile_vh = 4.0
+projectile_size = 22
+cancel_start = 99

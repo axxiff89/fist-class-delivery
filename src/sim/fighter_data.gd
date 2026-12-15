@@ -70,6 +70,11 @@ extends Resource
 @export_group("Gegner")
 ## Schwebt in dieser Höhe (px), 0 = läuft am Boden. Treffer holen Flieger herunter.
 @export var hover_height: int = 0
+## Schwergewicht: Treffer machen nur Schaden, werfen aber nicht um und
+## lassen sich nicht greifen (Boss).
+@export var heavy: bool = false
+## Aussehen für die Platzhalter-Grafik (z. B. &"forklift", &"shelf").
+@export var look: StringName = &""
 ## Blockt Treffer von vorne (Schild), solange er steht oder läuft.
 @export var front_guard: bool = false
 ## Wie lange ein geblockter Treffer ihn zurückwirft.

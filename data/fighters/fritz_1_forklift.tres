@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/fritz_forklift_charge.tres" id="1_83j44"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_fx2oi"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_pallet_throw.tres" id="3_dq5ml"]
+
+[resource]
+script = ExtResource("2_fx2oi")
+display_name = "Fritz Gabelmann"
+max_hp = 300
+walk_speed_x = 1.6
+walk_speed_y = 1.0
+body_width = 72
+body_height = 70
+body_depth = 10
+color = Color(0.8509804, 0.54901963, 0.16862746, 1)
+combo_start = ExtResource("1_83j44")
+special = ExtResource("3_dq5ml")
+heavy = true
+look = &"forklift"
+front_guard = true
+block_frames = 8
+stay_on_screen = true
+knockdown_frames = 60

@@ -56,6 +56,11 @@ var wave_enemy: FighterData
 var wave_extras: Array[FighterData] = []
 var waves_enabled: bool = false
 var wave_number: int = 0
+## Boss: erscheint als Welle boss_wave, Phasen-Daten in Reihenfolge.
+var boss_phases: Array[FighterData] = []
+var boss_wave: int = 5
+var boss: Fighter
+var boss_defeated: bool = false
 var wave_timer: int = WAVE_DELAY
 
 ## Ereignisse des letzten Ticks für die Darstellung (Treffer, Wackeln).
@@ -196,6 +201,22 @@ func _resolve_hits() -> void:
 		register_hit(a, t, atk)
 
 
+## Boss Fritz Gabelmann. Seine KI wechselt die Phasen anhand der Lebensenergie.
+func spawn_boss(px: int, py: int) -> Fighter:
+	var f := Fighter.new(_next_id, 1, boss_phases[0], px, py)
+	_next_id += 1
+	f.facing = -1
+	fighters.append(f)
+	var brain := BossBrain.new(f)
+	brain.phases = boss_phases
+	brain.reinforcement = wave_enemy
+	brains.append(brain)
+	boss = f
+	boss_defeated = false
+	events.append({"type": "boss_intro", "x": f.x, "y": f.y, "h": f.data.body_height * FP, "fighter": f.id})
+	return f
+
+
 func spawn_projectile(f: Fighter, a: AttackData) -> Projectile:
 	var p := Projectile.new()
 	p.id = _next_id
@@ -205,6 +226,12 @@ func spawn_projectile(f: Fighter, a: AttackData) -> Projectile:
 	p.x = f.x + f.facing * a.projectile_offset_x * FP
 	p.y = f.y
 	p.h = f.h + a.projectile_offset_h * FP
+	if a.projectile_at_target:
+		var target := nearest_player(f)
+		if target != null:
+			p.x = target.x
+			p.y = target.y
+		p.h = a.projectile_offset_h * FP
 	p.vx = f.facing * fp(a.projectile_vx)
 	p.vh = fp(a.projectile_vh)
 	p.gravity = fp(a.projectile_gravity)
@@ -491,7 +518,12 @@ func _cleanup() -> void:
 	var i := fighters.size() - 1
 	while i >= 0:
 		var f := fighters[i]
+		if f == boss and f.state == Fighter.State.DEAD and not boss_defeated:
+			boss_defeated = true
+			events.append({"type": "boss_defeated", "x": f.x, "y": f.y, "h": f.data.body_height * FP, "fighter": f.id})
 		if f.team != 0 and f.state == Fighter.State.DEAD and f.state_age >= DEAD_REMOVE_FRAMES:
+			if f == boss:
+				boss = null
 			tokens.release(f.id)
 			fighters.remove_at(i)
 			for j in range(brains.size() - 1, -1, -1):
@@ -508,6 +540,9 @@ func _update_waves() -> void:
 		return
 	wave_timer = WAVE_DELAY
 	wave_number += 1
+	if wave_number == boss_wave and not boss_phases.is_empty() and boss == null:
+		spawn_boss(camera_x + VIEW_W - 100 * FP, FLOOR_MIN_Y + 50 * FP)
+		return
 	var count := mini(2 + wave_number, 6)
 	for i in count:
 		var side := -1 if i % 2 == 0 else 1
@@ -533,7 +568,8 @@ func _wave_kind(i: int) -> FighterData:
 
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
 func checksum() -> int:
-	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer])
+	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer,
+		boss.id if boss else 0, 1 if boss_defeated else 0])
 	for f in fighters:
 		f.checksum_into(acc)
 	for p in projectiles:

@@ -15,6 +15,7 @@ var packer: FighterData
 var bot: FighterData
 var drone: FighterData
 var seller: FighterData
+var fritz: Array[FighterData] = []
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -26,6 +27,8 @@ func _init() -> void:
 	bot = load(BOT_PATH)
 	drone = load(DRONE_PATH)
 	seller = load(SELLER_PATH)
+	fritz.assign([load("res://data/fighters/fritz_1_forklift.tres"),
+		load("res://data/fighters/fritz_2_shelf.tres"), load("res://data/fighters/fritz_3_foot.tres")])
 	var tests := [
 		"test_game_scene_loads",
 		"test_determinism",
@@ -94,6 +97,17 @@ func _init() -> void:
 		"test_seller_flees",
 		"test_seller_stays_on_screen",
 		"test_waves_add_seller_later",
+		"test_boss_forklift_is_heavy_and_guards_front",
+		"test_boss_cannot_be_grabbed_on_forklift",
+		"test_boss_charge_knocks_player_down",
+		"test_boss_phase_two_on_shelf",
+		"test_boss_crate_lands_on_player",
+		"test_boss_crate_can_be_reflected",
+		"test_boss_calls_reinforcements",
+		"test_boss_phase_three_on_foot",
+		"test_boss_defeat",
+		"test_boss_appears_in_wave_five",
+		"test_boss_fight_is_deterministic",
 	]
 	for t in tests:
 		_current = t
@@ -1199,3 +1213,206 @@ func test_waves_add_seller_later() -> void:
 		if f.data == seller:
 			sellers += 1
 	_check(w.wave_number == 4 and sellers == 1, "Ab Welle 4 kommt ein Verkäufer (%d)" % sellers)
+
+
+# --- Boss Fritz Gabelmann ---------------------------------------------------
+
+func _boss_world() -> World:
+	var w := _world_with_hero()
+	w.wave_enemy = packer
+	w.boss_phases.assign(fritz)
+	return w
+
+
+## Boss ohne KI direkt vor (oder hinter) den Helden stellen.
+func _boss_dummy(w: World, p: Fighter, dist_px: int, facing: int) -> Fighter:
+	var b := w.spawn_boss(p.x + dist_px * FP, p.y)
+	w.brains.pop_back()
+	b.facing = facing
+	return b
+
+
+func test_boss_forklift_is_heavy_and_guards_front() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	p.facing = 1
+	var b := _boss_dummy(w, p, 44, -1)
+	_press(w, InputBits.ATTACK)
+	_run(w, 8)
+	_check(b.hp == b.data.max_hp, "Gabeln vorne blocken")
+	var w2 := _boss_world()
+	var p2 := w2.players[0]
+	p2.facing = 1
+	var b2 := _boss_dummy(w2, p2, 44, 1)
+	_press(w2, InputBits.ATTACK)
+	_run(w2, 8)
+	_check(b2.hp < b2.data.max_hp, "Von hinten trifft es")
+	_check(b2.state == Fighter.State.IDLE, "Schwergewicht: keine Trefferreaktion")
+
+
+func test_boss_cannot_be_grabbed_on_forklift() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := _boss_dummy(w, p, 50, 1)
+	_run(w, 3, InputBits.RIGHT)
+	_check(p.state != Fighter.State.GRAB, "Stapler lässt sich nicht packen")
+
+
+func test_boss_charge_knocks_player_down() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	var down := false
+	for i in 400:
+		w.tick([0, 0, 0, 0])
+		if p.state == Fighter.State.KNOCKDOWN:
+			down = true
+			break
+	_check(down, "Fritz rammt den Spieler um")
+
+
+func test_boss_phase_two_on_shelf() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	var brain: BossBrain = w.brains[-1]
+	b.hp = b.data.max_hp * 2 / 3
+	var phase_event := false
+	for i in 300:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "boss_phase" and e.phase == 2:
+				phase_event = true
+	_check(brain.phase == 2 and phase_event, "Bei 2/3 Energie wechselt er ins Hochregal")
+	_check(b.data == fritz[1] and b.h > 40 * FP, "Oben im Regal (h = %d px)" % (b.h / FP))
+
+
+func test_boss_crate_lands_on_player() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 300 * FP, World.FLOOR_MIN_Y)
+	w.brains.pop_back()
+	b.set_data(fritz[1])
+	b.start_attack(fritz[1].special)
+	var spawned_at := -1
+	var player_x := -1
+	for i in 90:
+		w.tick([0, 0, 0, 0])
+		if spawned_at < 0 and not w.projectiles.is_empty():
+			spawned_at = w.projectiles[0].x
+			player_x = p.x
+	_check(spawned_at >= 0 and spawned_at == player_x, "Kiste fällt genau über dem Spieler")
+	_check(p.hp < p.data.max_hp, "Kiste trifft, wenn man stehen bleibt")
+
+
+func test_boss_crate_can_be_reflected() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	p.facing = 1
+	var b := w.spawn_boss(p.x + 300 * FP, World.FLOOR_MIN_Y)
+	w.brains.pop_back()
+	b.set_data(fritz[1])
+	b.start_attack(fritz[1].special)
+	var hp0 := b.hp
+	var placed := false
+	var pressed := false
+	var reflected := false
+	for i in 120:
+		var bits := 0
+		if not w.projectiles.is_empty():
+			var c := w.projectiles[0]
+			if not placed:
+				# Wie nach einem Schritt zur Seite: Kiste fällt knapp vor dem Helden.
+				p.x = c.x - 30 * FP
+				p.facing = 1
+				placed = true
+			elif c.team == 1 and not pressed and c.h <= 100 * FP:
+				bits = InputBits.ATTACK
+				pressed = true
+		w.tick([bits, 0, 0, 0])
+		for e in w.events:
+			if e.type == "reflect":
+				reflected = true
+	_check(reflected, "Kiste lässt sich zurückschlagen")
+	_check(b.hp <= hp0 - fritz[1].special.projectile_reflect.damage, "Zurückgeschlagene Kiste trifft Fritz")
+
+
+func test_boss_calls_reinforcements() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	b.hp = b.data.max_hp / 2
+	var called := false
+	for i in 700:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "reinforce":
+				called = true
+		if called:
+			break
+	_check(called and w.enemy_count() >= 3, "Fritz ruft Packer zur Verstärkung")
+
+
+func test_boss_phase_three_on_foot() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	var brain: BossBrain = w.brains[-1]
+	b.hp = b.data.max_hp / 3
+	_run(w, 120)
+	_check(brain.phase == 3 and b.data == fritz[2], "Bei 1/3 Energie kämpft er zu Fuß")
+	_check(not b.data.heavy and b.h == 0, "Zu Fuß ist er kein Schwergewicht mehr")
+	var hurt := false
+	for i in 400:
+		w.tick([0, 0, 0, 0])
+		if p.hp < p.data.max_hp:
+			hurt = true
+			break
+	_check(hurt, "Fritz greift mit dem Klemmbrett an")
+
+
+func test_boss_defeat() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	p.facing = 1
+	var b := _boss_dummy(w, p, 24, -1)
+	b.set_data(fritz[2])
+	b.hp = 1
+	var defeated := false
+	_press(w, InputBits.ATTACK)
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "boss_defeated":
+				defeated = true
+	_check(defeated and w.boss_defeated, "Besiegter Boss meldet sich")
+	_check(w.boss == null, "Boss verschwindet danach")
+
+
+func test_boss_appears_in_wave_five() -> void:
+	var w := _boss_world()
+	w.waves_enabled = true
+	w.wave_number = 4
+	w.wave_timer = 1
+	w.tick([0, 0, 0, 0])
+	_check(w.boss != null and w.enemy_count() == 1, "Welle 5 ist der Boss allein")
+
+
+func test_boss_fight_is_deterministic() -> void:
+	var inputs := _scripted_inputs(1500)
+	var sums := []
+	for run in 2:
+		var w := World.new(77)
+		w.wave_enemy = packer
+		w.boss_phases.assign(fritz)
+		w.add_player(0, hero)
+		w.add_player(1, hero)
+		var b := w.spawn_boss(500 * FP, 280 * FP)
+		for i in inputs.size():
+			if i == 400:
+				b.hp = 190
+			if i == 900:
+				b.hp = 95
+			w.tick(inputs[i])
+		sums.append(w.checksum())
+	_check(sums[0] == sums[1], "Bosskampf läuft bei gleichen Eingaben identisch ab")
