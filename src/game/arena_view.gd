@@ -42,8 +42,8 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	for i in range(0, w / 480 + 1):
 		var x := i * 480 + 180
-		draw_rect(Rect2(x, 30, 84, 22), SIGN)
-		draw_string(font, Vector2(x + 14, 47), "ZACK!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		draw_rect(Rect2(x, 58, 84, 22), SIGN)
+		draw_string(font, Vector2(x + 14, 75), "ZACK!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 	# Bodenfugen
 	for x in range(0, w, 32):

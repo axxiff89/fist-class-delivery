@@ -60,6 +60,16 @@ func _physics_process(_delta: float) -> void:
 		elif e.type == "parry":
 			effects.add_parry(Vector2(e.x / World.FP, (e.y - e.h) / World.FP))
 			_shake = maxi(_shake, 6)
+		elif e.type == "super":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "EXPRESSLIEFERUNG!", Color("ffd23f"), 16)
+			hud.flash = 6
+			_shake = maxi(_shake, 8)
+		elif e.type == "high_five":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "HIGH FIVE!", Color("7cc46a"))
+		elif e.type == "revive":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "WIEDER DA!", Color("7cc46a"))
+		elif e.type == "team_throw":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
 	effects.advance()
 	_sync_views()
 

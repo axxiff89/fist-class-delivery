@@ -6,6 +6,10 @@ var _sparks: Array[Dictionary] = []
 
 
 var _parries: Array[Dictionary] = []
+## Kurze Texte über Figuren (High-Five, Wiederbelebt, ...).
+var _labels: Array[Dictionary] = []
+## Weißer Blitz über dem ganzen Bild (Super).
+var flash: int = 0
 
 
 func add_hit(pos: Vector2, strength: int) -> void:
@@ -15,7 +19,13 @@ func add_hit(pos: Vector2, strength: int) -> void:
 func clear() -> void:
 	_sparks.clear()
 	_parries.clear()
+	_labels.clear()
+	flash = 0
 	queue_redraw()
+
+
+func add_label(pos: Vector2, text: String, color: Color, size: int = 14) -> void:
+	_labels.append({"pos": pos, "t": 0, "text": text, "color": color, "size": size})
 
 
 func add_parry(pos: Vector2) -> void:
@@ -27,6 +37,11 @@ func advance() -> void:
 		s.t += 1
 	for p in _parries:
 		p.t += 1
+	for l in _labels:
+		l.t += 1
+	if flash > 0:
+		flash -= 1
+	_labels = _labels.filter(func(l): return l.t < 50)
 	_sparks = _sparks.filter(func(s): return s.t < 10)
 	_parries = _parries.filter(func(p): return p.t < 45)
 	queue_redraw()
@@ -34,6 +49,15 @@ func advance() -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	for l in _labels:
+		var t: int = l.t
+		var alpha := clampf((50 - t) / 15.0, 0.0, 1.0)
+		var size: int = l.size
+		var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var pos: Vector2 = l.pos + Vector2(-w / 2, -mini(t, 16))
+		var c: Color = l.color
+		draw_string(font, pos + Vector2(1, 1), l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.1, 0.1, 0.2, alpha))
+		draw_string(font, pos, l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(c, alpha))
 	for p in _parries:
 		var pos: Vector2 = p.pos
 		var t: int = p.t

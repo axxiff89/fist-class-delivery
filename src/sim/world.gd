@@ -31,6 +31,11 @@ const THROWN_DEPTH_BONUS := 6
 ## Greifen: maximaler Spalt (px) zwischen den Körpern und Tiefenabstand.
 const GRAB_GAP := 4
 const GRAB_DEPTH := 6
+## Koop-Taste: Reichweite zum Mitspieler (Spalt in px) und Tiefe.
+const COOP_GAP := 14
+const COOP_DEPTH := 12
+## So lange nach dem eigenen Spott zählt der Spott des Partners als High-Five.
+const HIGH_FIVE_WINDOW := 20
 
 var tick_count: int = 0
 var rng: DetRng
@@ -122,6 +127,9 @@ func tick(inputs: Array) -> void:
 	if not skip:
 		for f in fighters:
 			f.step(self)
+		for f in fighters:
+			f.sync_carried()
+		_resolve_coop()
 		_separate_enemies()
 		_resolve_hits()
 		_resolve_thrown()
@@ -165,7 +173,10 @@ func _resolve_hits() -> void:
 			continue
 		if not t.is_hittable():
 			continue
-		t.take_hit(a, atk)
+		var dir := 0
+		if atk.radial_knockback:
+			dir = 1 if t.x >= a.x else -1
+		t.take_hit(a, atk, dir)
 		a.hitstop = maxi(a.hitstop, atk.hitstop)
 		register_hit(a, t, atk)
 
@@ -183,6 +194,8 @@ func _apply_parry(defender: Fighter, attacker: Fighter) -> void:
 
 ## Zählt einen Treffer für Combo-Zähler und Darstellung.
 func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
+	if atk.builds_meter:
+		a.add_meter(atk.damage)
 	a.combo_hits += 1
 	a.combo_timer = Fighter.COMBO_TIMEOUT
 	events.append({
@@ -206,7 +219,7 @@ func _resolve_thrown() -> void:
 		var body := f.hurtbox()
 		var dir := signi(f.vx)
 		for t in fighters:
-			if t == f or t.team != f.team or not t.is_hittable() or f.hit_ids.has(t.id):
+			if t == f or t.team != f.thrown_target_team or not t.is_hittable() or f.hit_ids.has(t.id):
 				continue
 			if absi(t.y - f.y) > (f.data.body_depth + t.data.body_depth + THROWN_DEPTH_BONUS) * FP:
 				continue
@@ -216,6 +229,64 @@ func _resolve_thrown() -> void:
 				t.take_hit(f, f.thrown_attack, dir if dir != 0 else -f.facing)
 				if f.thrown_by != null:
 					register_hit(f.thrown_by, t, f.thrown_attack)
+
+
+## Koop-Taste: Wer gerade zu spotten begonnen hat und neben einem Mitspieler
+## steht, belebt ihn wieder, klatscht ab oder hebt ihn hoch.
+func _resolve_coop() -> void:
+	for a in players:
+		if a == null or a.state != Fighter.State.TAUNT or a.state_age != 0:
+			continue
+		var partner := _coop_partner(a)
+		if partner == null:
+			continue
+		match partner.state:
+			Fighter.State.DOWNED:
+				a.start_revive(partner)
+			Fighter.State.TAUNT:
+				if partner.state_age <= HIGH_FIVE_WINDOW:
+					a.high_five_with(partner)
+					events.append({"type": "high_five", "x": (a.x + partner.x) / 2, "y": a.y,
+						"h": a.data.body_height * FP, "a": a.id, "b": partner.id})
+			Fighter.State.IDLE, Fighter.State.WALK:
+				a.start_carry(partner)
+
+
+func _coop_partner(a: Fighter) -> Fighter:
+	var best: Fighter = null
+	var best_rank := 99
+	for b in players:
+		if b == null or b == a or not b.data.can_coop:
+			continue
+		if absi(b.y - a.y) > COOP_DEPTH * FP or b.h > 0:
+			continue
+		var gap := absi(b.x - a.x) - (a.data.body_width + b.data.body_width) * FP / 2
+		if gap > COOP_GAP * FP:
+			continue
+		var rank := 3
+		match b.state:
+			Fighter.State.DOWNED:
+				rank = 0
+			Fighter.State.TAUNT:
+				rank = 1
+			Fighter.State.IDLE, Fighter.State.WALK:
+				rank = 2
+		if rank < best_rank:
+			best = b
+			best_rank = rank
+	return best if best_rank < 3 else null
+
+
+## Ein Spieler hat keine Energie mehr. true = er bleibt liegen und wartet auf
+## Hilfe. Liegen alle, stehen alle wieder auf (Prototyp, noch kein Game Over).
+func on_player_down(f: Fighter) -> bool:
+	for p in players:
+		if p != null and p != f and p.is_standing():
+			return true
+	for p in players:
+		if p != null and p != f and p.state == Fighter.State.DOWNED:
+			p.respawn_from_downed()
+	return false
 
 
 ## Sucht einen Gegner direkt vor `f` (in Laufrichtung dir), der gepackt werden kann.
@@ -278,7 +349,7 @@ func nearest_player(from: Fighter) -> Fighter:
 	var best: Fighter = null
 	var best_d := 0
 	for p in players:
-		if p == null or not p.is_alive():
+		if p == null or not p.is_standing():
 			continue
 		var d := absi(p.x - from.x) + absi(p.y - from.y) * 2
 		if best == null or d < best_d:

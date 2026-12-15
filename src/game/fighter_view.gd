@@ -48,14 +48,17 @@ func _draw() -> void:
 		color.a = 0.55
 	elif f.invuln_timer > 0 and (f.invuln_timer / 2) % 2 == 0:
 		color = color.lightened(0.5)
+	elif f.attack != null and f.data.super_attack != null \
+			and (f.attack == f.data.super_attack or f.attack == f.data.super_attack.auto_next):
+		color = Color("ffd23f") if (f.attack_frame / 2) % 2 == 0 else color.lightened(0.3)
 
 	var body: Rect2
 	match f.state:
-		Fighter.State.KNOCKDOWN, Fighter.State.DEAD:
+		Fighter.State.KNOCKDOWN, Fighter.State.DEAD, Fighter.State.DOWNED, Fighter.State.CARRIED:
 			body = Rect2(-bh / 2, -lift - bw * 2 / 3, bh, bw * 2 / 3)
 		Fighter.State.LAUNCHED:
 			body = Rect2(-bh * 2 / 5, -lift - bw - 10, bh * 4 / 5, bw)
-		Fighter.State.LAND, Fighter.State.GETUP, Fighter.State.RECOVER:
+		Fighter.State.LAND, Fighter.State.GETUP, Fighter.State.RECOVER, Fighter.State.REVIVE:
 			var squash := bh * 4 / 5
 			body = Rect2(-bw / 2 - 2, -lift - squash, bw + 4, squash)
 		Fighter.State.DODGE:
@@ -78,6 +81,7 @@ func _draw() -> void:
 	_draw_head(body, f)
 	if f.state == Fighter.State.GRAB:
 		_draw_grab(body, f, color)
+	_draw_coop(body, f, color)
 
 	if f.is_attacking() and f.attack != null:
 		for hb in f.attack.hitboxes:
@@ -106,6 +110,33 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_coop(body: Rect2, f: Fighter, color: Color) -> void:
+	var font := ThemeDB.fallback_font
+	match f.state:
+		Fighter.State.TAUNT, Fighter.State.HIGH_FIVE, Fighter.State.TEAM_CARRY:
+			# Arm nach oben
+			var side := 1 if f.facing > 0 else -1
+			var ax := body.end.x - 7 if side > 0 else body.position.x + 1
+			var arm := Rect2(ax, body.position.y - 14, 6, 18)
+			draw_rect(arm.grow(1), OUTLINE)
+			draw_rect(arm, color.darkened(0.15))
+			if f.state == Fighter.State.TAUNT:
+				var bubble := Rect2(-14, body.position.y - 34, 30, 14)
+				draw_rect(bubble.grow(1), OUTLINE)
+				draw_rect(bubble, Color.WHITE)
+				draw_string(font, Vector2(bubble.position.x + 3, bubble.position.y + 11), "Pah!",
+						HORIZONTAL_ALIGNMENT_LEFT, -1, 10, OUTLINE)
+		Fighter.State.REVIVE:
+			var bar := Rect2(-16, body.position.y - 10, 32, 4)
+			draw_rect(bar.grow(1), OUTLINE)
+			var done := 1.0 - float(f.state_timer) / float(f.data.revive_frames)
+			draw_rect(Rect2(bar.position, Vector2(32 * done, 4)), Color("5fd068"))
+		Fighter.State.DOWNED:
+			if (f.state_age / 20) % 2 == 0:
+				draw_string(font, Vector2(-18, body.position.y - 6), "HILFE!",
+						HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
 
 
 func _draw_grab(body: Rect2, f: Fighter, color: Color) -> void:
