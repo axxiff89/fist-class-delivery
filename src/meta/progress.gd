@@ -23,9 +23,13 @@ var owned_costumes: Dictionary = {}
 var selected_costume: Dictionary = {}
 var owned_modifiers: Array[StringName] = []
 var active_modifiers: Array[StringName] = []
-## Einstellungen: Sprache ("" = Systemsprache) und Vollbild.
+## Einstellungen: Sprache ("" = Systemsprache), Vollbild und Lautstärken (%).
 var language: String = ""
 var fullscreen: bool = false
+var music_volume: int = 80
+var sfx_volume: int = 100
+## Stufen, durch die die Lautstärke-Knöpfe schalten.
+const VOLUME_STEPS: Array[int] = [100, 80, 60, 40, 20, 0]
 
 
 static func hero_key(d: FighterData) -> String:
@@ -164,6 +168,8 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("modifiers", "active", active_modifiers)
 	cfg.set_value("settings", "language", language)
 	cfg.set_value("settings", "fullscreen", fullscreen)
+	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	return cfg.save(path)
 
 
@@ -180,4 +186,14 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.active_modifiers.assign(cfg.get_value("modifiers", "active", []))
 	p.language = cfg.get_value("settings", "language", "")
 	p.fullscreen = cfg.get_value("settings", "fullscreen", false)
+	p.music_volume = cfg.get_value("settings", "music_volume", 80)
+	p.sfx_volume = cfg.get_value("settings", "sfx_volume", 100)
 	return p
+
+
+## Nächste Lautstärke-Stufe (100 -> 80 -> ... -> 0 -> 100).
+static func next_volume(v: int) -> int:
+	for step in VOLUME_STEPS:
+		if step < v:
+			return step
+	return VOLUME_STEPS[0]

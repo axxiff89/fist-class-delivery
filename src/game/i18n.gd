@@ -24,6 +24,8 @@ const EN := {
 	"OPTIONEN": "OPTIONS",
 	"Sprache: %s": "Language: %s",
 	"Vollbild: %s": "Fullscreen: %s",
+	"Musik: %s": "Music: %s",
+	"Effekte: %s": "Sound effects: %s",
 	"PAUSE": "PAUSED",
 	"Weiter": "Resume",
 	"Neu starten": "Restart",

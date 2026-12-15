@@ -161,6 +161,10 @@ func _initialize() -> void:
 		"test_hilde_sprite_sheet_is_complete",
 		"test_hilde_sprite_follows_state",
 		"test_hilde_view_uses_sprite",
+		"test_sounds_load",
+		"test_event_sounds",
+		"test_fighters_make_sounds",
+		"test_volume_settings",
 	]
 	for t in tests:
 		_current = t
@@ -253,7 +257,7 @@ func test_game_scene_loads() -> void:
 			"res://src/game/i18n.gd"]:
 		var script: GDScript = load(path)
 		_check(script != null and script.can_instantiate(), "Skript kompiliert: %s" % path)
-	main.free()
+	main.queue_free()
 
 func test_determinism() -> void:
 	var inputs := _scripted_inputs(1800)
@@ -2028,8 +2032,11 @@ func test_menu_flow() -> void:
 	main._on_menu("resume")
 	main._physics_process(1.0 / 60.0)
 	_check(main.screen == main.Screen.PLAYING and main.world.tick_count == t + 1, "Weiter")
+	_check(main.audio.current_music == &"level", "Im Level läuft die Level-Musik")
 	main._on_menu("to_title")
 	_check(main.screen == main.Screen.TITLE and main.world.player_count() == 0, "Zurück zum Titel")
+	main._physics_process(1.0 / 60.0)
+	_check(main.audio.current_music == &"menu", "Auf dem Titel die Menü-Musik")
 	main.queue_free()
 	I18n.setup("de")
 
@@ -2287,3 +2294,77 @@ func test_hilde_view_uses_sprite() -> void:
 	_check(bruno_view.sprite == null, "Bruno bleibt vorerst Platzhalter")
 	view.free()
 	bruno_view.free()
+
+
+# --- Sound --------------------------------------------------------------------
+
+func test_sounds_load() -> void:
+	var audio := GameAudio.new()
+	for n in GameAudio.SOUNDS:
+		var st: AudioStream = audio.streams.get(n)
+		_check(st != null, "Sound %s geladen" % n)
+		if st != null:
+			_check(st.get_length() > 0.01 and st.get_length() < 2.0, "%s ist ein kurzer Effekt" % n)
+	for n in GameAudio.MUSIC:
+		var m: AudioStreamWAV = audio.streams.get(StringName("music_" + n))
+		_check(m != null and m.get_length() > 8.0, "Musik %s geladen" % n)
+		if m != null:
+			_check(m.loop_mode == AudioStreamWAV.LOOP_FORWARD and m.loop_end > m.loop_begin, "Musik %s läuft in Schleife" % n)
+	audio.free()
+
+
+func test_event_sounds() -> void:
+	_check(GameAudio.event_sound({"type": "hit", "strength": 3}) == &"hit_light", "leichter Treffer")
+	_check(GameAudio.event_sound({"type": "hit", "strength": 8}) == &"hit_heavy", "schwerer Treffer")
+	for type in ["parry", "super", "block", "ko", "buff", "reflect", "boss_intro", "boss_defeated",
+			"section_clear", "order_done", "shipped", "drop_in", "band_throw", "team_throw", "high_five",
+			"revive", "arm", "burst", "boss_phase", "reinforce"]:
+		var snd := GameAudio.event_sound({"type": type})
+		_check(snd in GameAudio.SOUNDS, "Ereignis %s hat einen Sound" % type)
+	_check(GameAudio.event_sound({"type": "section_enter"}) == &"", "nicht jedes Ereignis macht Lärm")
+
+
+func test_fighters_make_sounds() -> void:
+	var w := _hero_world(hilde)
+	var audio := GameAudio.new()
+	audio.observe(w)
+	w.tick([InputBits.JUMP, 0, 0, 0])
+	audio.observe(w)
+	_run_observed(w, audio, 60)
+	w.tick([InputBits.ATTACK, 0, 0, 0])
+	audio.observe(w)
+	_dummy(w, w.players[0].x + 30 * FP, w.players[0].y)
+	_run_observed(w, audio, 20)
+	w.tick([InputBits.DODGE, 0, 0, 0])
+	audio.observe(w)
+	for snd in [&"jump", &"land", &"whoosh", &"dash"]:
+		_check(snd in audio.played, "%s ist zu hören (%s)" % [snd, audio.played])
+	var sum := w.checksum()
+	var w2 := _hero_world(hilde)
+	w2.tick([InputBits.JUMP, 0, 0, 0])
+	_run(w2, 60)
+	w2.tick([InputBits.ATTACK, 0, 0, 0])
+	_dummy(w2, w2.players[0].x + 30 * FP, w2.players[0].y)
+	_run(w2, 20)
+	w2.tick([InputBits.DODGE, 0, 0, 0])
+	_check(w2.checksum() == sum, "Sound ändert nichts an der Simulation")
+	audio.free()
+
+
+func _run_observed(w: World, audio: GameAudio, ticks: int) -> void:
+	for i in ticks:
+		w.tick([0, 0, 0, 0])
+		audio.observe(w)
+
+
+func test_volume_settings() -> void:
+	_check(Progress.next_volume(100) == 80 and Progress.next_volume(20) == 0 and Progress.next_volume(0) == 100,
+			"Lautstärke schaltet 100, 80, ... 0, 100")
+	var p := Progress.new()
+	p.music_volume = 40
+	p.sfx_volume = 0
+	var path := "user://test_volume.cfg"
+	p.save(path)
+	var q := Progress.load_from(path)
+	_check(q.music_volume == 40 and q.sfx_volume == 0, "Lautstärken werden gespeichert")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

@@ -7,6 +7,8 @@ extends CanvasLayer
 ## Gibt nur Aktionen nach außen (Signal action), den Spielablauf steuert main.gd.
 
 signal action(name: String)
+## Bitte um einen Menü-Sound (blip, select, back).
+signal ui_sound(name: StringName)
 
 const YELLOW := Color("ffd23f")
 const PANEL := Color(0.05, 0.03, 0.1, 0.88)
@@ -22,6 +24,8 @@ var lobby_countdown: int = -1
 
 var _root: Control
 var _lobby_view: LobbyView
+## Bis zu diesem Frame kein Fokus-Klick (beim Öffnen eines Menüs).
+var _quiet_until := 0
 
 
 func _ready() -> void:
@@ -85,7 +89,8 @@ func show_shop() -> void:
 		_label(tr(Progress.MODIFIERS[id].text), Vector2(0, 314), 640, 9, Color(1, 1, 1, 0.6))
 
 
-func show_options() -> void:
+## focus: Aktion des Knopfs, der den Fokus bekommt (sonst der erste).
+func show_options(focus: String = "") -> void:
 	clear()
 	_dim(0.75)
 	_label(tr("OPTIONEN"), Vector2(0, 40), 640, 22, YELLOW)
@@ -93,8 +98,10 @@ func show_options() -> void:
 	_buttons(Vector2(200, 100), [
 		[tr("Sprache: %s") % lang, "language"],
 		[tr("Vollbild: %s") % (tr("an") if progress.fullscreen else tr("aus")), "fullscreen"],
+		[tr("Musik: %s") % _percent(progress.music_volume), "music_volume"],
+		[tr("Effekte: %s") % _percent(progress.sfx_volume), "sfx_volume"],
 		[tr("Zurück"), "back"],
-	], 240)
+	], 240, 6, focus)
 
 
 func show_pause() -> void:
@@ -120,6 +127,7 @@ func show_results_buttons() -> void:
 		row.add_child(b)
 		if first == null:
 			first = b
+	_quiet_until = Engine.get_process_frames() + 2
 	first.call_deferred("grab_focus")
 
 
@@ -174,6 +182,7 @@ func _default_costume(hero: FighterData) -> int:
 ## Gibt true zurück, wenn das Spiel starten soll.
 func lobby_tick(router: InputRouter) -> bool:
 	for slot in router.poll_joins():
+		ui_sound.emit(&"select")
 		var hi := slot % heroes.size()
 		lobby_slots[slot] = {"hero": hi, "costume": _default_costume(heroes[hi]), "ready": false, "prev": 0xFFFF}
 	var joined := 0
@@ -189,14 +198,16 @@ func lobby_tick(router: InputRouter) -> bool:
 			var step := -1 if pressed & InputBits.UP else 1
 			s.hero = (s.hero + step + heroes.size()) % heroes.size()
 			s.costume = _default_costume(heroes[s.hero])
+			ui_sound.emit(&"blip")
 		var n := costume_options(heroes[s.hero]).size()
-		if not s.ready and pressed & InputBits.LEFT:
-			s.costume = (s.costume + n - 1) % n
-		if not s.ready and pressed & InputBits.RIGHT:
-			s.costume = (s.costume + 1) % n
-		if pressed & (InputBits.ATTACK | InputBits.JUMP):
+		if not s.ready and pressed & (InputBits.LEFT | InputBits.RIGHT) and n > 1:
+			s.costume = (s.costume + (n - 1 if pressed & InputBits.LEFT else 1)) % n
+			ui_sound.emit(&"blip")
+		if pressed & (InputBits.ATTACK | InputBits.JUMP) and not s.ready:
 			s.ready = true
+			ui_sound.emit(&"select")
 		if pressed & InputBits.DODGE:
+			ui_sound.emit(&"back")
 			if s.ready:
 				s.ready = false
 			else:
@@ -246,23 +257,33 @@ func _button(text: String, act: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_ALL
-	b.pressed.connect(func(): action.emit(act))
+	b.pressed.connect(func():
+		ui_sound.emit(&"back" if act in ["back", "to_title", "resume"] else &"select")
+		action.emit(act))
+	b.focus_entered.connect(func():
+		if Engine.get_process_frames() > _quiet_until:
+			ui_sound.emit(&"blip"))
 	return b
 
 
+func _percent(v: int) -> String:
+	return "%d %%" % v if v > 0 else tr("aus")
+
+
 ## Senkrechte Knopfliste, der erste bekommt den Fokus.
-func _buttons(pos: Vector2, entries: Array, width: int = 160, gap: int = 6) -> void:
+func _buttons(pos: Vector2, entries: Array, width: int = 160, gap: int = 6, focus: String = "") -> void:
 	var box := VBoxContainer.new()
 	box.position = pos
 	box.size = Vector2(width, 0)
 	box.add_theme_constant_override("separation", gap)
+	_quiet_until = Engine.get_process_frames() + 2
 	_root.add_child(box)
 	var first: Button = null
 	for e in entries:
 		var b := _button(e[0], e[1])
 		b.custom_minimum_size = Vector2(width, 24 if gap >= 6 else 20)
 		box.add_child(b)
-		if first == null:
+		if first == null or e[1] == focus:
 			first = b
 	if first != null:
 		first.call_deferred("grab_focus")
