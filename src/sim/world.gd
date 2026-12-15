@@ -43,6 +43,7 @@ var tokens := AttackTokens.new()
 var fighters: Array[Fighter] = []
 var players: Array[Fighter] = [null, null, null, null]
 var brains: Array[EnemyBrain] = []
+var projectiles: Array[Projectile] = []
 ## Linker Bildrand in Subpixeln.
 var camera_x: int = 0
 ## Restdauer der Zeitlupe (Ticks).
@@ -50,8 +51,9 @@ var slowmo_timer: int = 0
 
 ## Gegnerwellen (für das Test-Level).
 var wave_enemy: FighterData
-## Zusätzlicher, stärkerer Gegner ab Welle 2 (einer pro zwei Wellen, max. 2).
-var wave_elite: FighterData
+## Weitere Gegnertypen: Eintrag k kommt ab Welle k + 2 dazu,
+## anfangs einer, alle zwei Wellen einer mehr (max. 2).
+var wave_extras: Array[FighterData] = []
 var waves_enabled: bool = false
 var wave_number: int = 0
 var wave_timer: int = WAVE_DELAY
@@ -134,8 +136,10 @@ func tick(inputs: Array) -> void:
 			f.sync_carried()
 		_resolve_coop()
 		_separate_enemies()
+		_step_projectiles()
 		_resolve_hits()
 		_resolve_thrown()
+		_resolve_projectiles()
 	_update_camera()
 	_cleanup()
 	if waves_enabled:
@@ -153,6 +157,8 @@ func _resolve_hits() -> void:
 			if not hb.is_active(a.attack_frame):
 				continue
 			var r := a.hitbox_rect(hb)
+			if a.team == 0:
+				_reflect_projectiles(a, hb, r)
 			for t in fighters:
 				if t.team == a.team or a.hit_ids.has(t.id):
 					continue
@@ -188,6 +194,88 @@ func _resolve_hits() -> void:
 		t.take_hit(a, atk, dir)
 		a.hitstop = maxi(a.hitstop, atk.hitstop)
 		register_hit(a, t, atk)
+
+
+func spawn_projectile(f: Fighter, a: AttackData) -> Projectile:
+	var p := Projectile.new()
+	p.id = _next_id
+	_next_id += 1
+	p.team = f.team
+	p.owner_id = f.id
+	p.x = f.x + f.facing * a.projectile_offset_x * FP
+	p.y = f.y
+	p.h = f.h + a.projectile_offset_h * FP
+	p.vx = f.facing * fp(a.projectile_vx)
+	p.vh = fp(a.projectile_vh)
+	p.gravity = fp(a.projectile_gravity)
+	p.size = a.projectile_size
+	p.impact = a.projectile_impact
+	p.reflect_impact = a.projectile_reflect
+	p.reflectable = a.projectile_reflectable
+	projectiles.append(p)
+	return p
+
+
+func fighter_by_id(fid: int) -> Fighter:
+	for f in fighters:
+		if f.id == fid:
+			return f
+	return null
+
+
+func _step_projectiles() -> void:
+	for p in projectiles:
+		p.step()
+		if p.h <= 0 and p.vh <= 0:
+			p.alive = false
+			events.append({"type": "burst", "x": p.x, "y": p.y, "h": 0})
+		elif p.x < -ENEMY_MARGIN or p.x > LEVEL_W + ENEMY_MARGIN:
+			p.alive = false
+
+
+## Spieler-Angriffe schlagen Geschosse zurück.
+func _reflect_projectiles(a: Fighter, hb: HitboxData, r: Array[int]) -> void:
+	for p in projectiles:
+		if not p.alive or not p.reflectable or p.reflected or p.team == a.team:
+			continue
+		if absi(p.y - a.y) > (hb.depth + p.size / 2) * FP:
+			continue
+		var b := p.box()
+		if r[0] < b[1] and b[0] < r[1] and r[2] < b[3] and b[2] < r[3]:
+			p.reflect(a, fighter_by_id(p.owner_id))
+			a.hitstop = maxi(a.hitstop, 4)
+			events.append({"type": "reflect", "x": p.x, "y": p.y, "h": p.h, "fighter": a.id})
+
+
+func _resolve_projectiles() -> void:
+	for p in projectiles:
+		if not p.alive or p.impact == null:
+			continue
+		var b := p.box()
+		for t in fighters:
+			if t.team == p.team or not t.is_hittable():
+				continue
+			if absi(t.y - p.y) > (p.size / 2 + t.data.body_depth + 2) * FP:
+				continue
+			var hurt := t.hurtbox()
+			if b[0] < hurt[1] and hurt[0] < b[1] and b[2] < hurt[3] and hurt[2] < b[3]:
+				var dir := signi(p.vx)
+				if dir == 0:
+					dir = -t.facing
+				t.take_hit(t, p.impact, dir)
+				p.alive = false
+				var credit := fighter_by_id(p.reflector_id) if p.reflected else null
+				if credit != null:
+					register_hit(credit, t, p.impact)
+				else:
+					events.append({"type": "hit", "x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
+						"strength": p.impact.hitstop, "shake": p.impact.screen_shake, "attacker": 0, "target": t.id})
+				break
+	var i := projectiles.size() - 1
+	while i >= 0:
+		if not projectiles[i].alive:
+			projectiles.remove_at(i)
+		i -= 1
 
 
 func _apply_parry(defender: Fighter, attacker: Fighter) -> void:
@@ -394,10 +482,21 @@ func _update_waves() -> void:
 		var ex := camera_x - 40 * FP if side < 0 else camera_x + VIEW_W + 40 * FP
 		ex += side * rng.range_i(0, 60) * FP
 		var ey := rng.range_i(FLOOR_MIN_Y / FP, FLOOR_MAX_Y / FP) * FP
-		var kind := wave_enemy
-		if wave_elite != null and i < mini(wave_number / 2, 2):
-			kind = wave_elite
-		spawn_enemy(kind, ex, ey)
+		spawn_enemy(_wave_kind(i), ex, ey)
+
+
+## Welcher Gegnertyp an Position i der aktuellen Welle erscheint.
+func _wave_kind(i: int) -> FighterData:
+	var slot := 0
+	for k in wave_extras.size():
+		var first_wave := k + 2
+		if wave_number < first_wave:
+			continue
+		var n := mini(1 + (wave_number - first_wave) / 2, 2)
+		if i < slot + n:
+			return wave_extras[k]
+		slot += n
+	return wave_enemy
 
 
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
@@ -405,6 +504,8 @@ func checksum() -> int:
 	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer])
 	for f in fighters:
 		f.checksum_into(acc)
+	for p in projectiles:
+		p.checksum_into(acc)
 	for b in brains:
 		b.checksum_into(acc)
 	for t in tokens.holders:

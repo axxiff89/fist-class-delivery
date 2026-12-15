@@ -8,11 +8,13 @@ extends Node2D
 const HERO: FighterData = preload("res://data/fighters/test_hero.tres")
 const PACKER: FighterData = preload("res://data/fighters/packer.tres")
 const BOT: FighterData = preload("res://data/fighters/service_bot.tres")
+const DRONE: FighterData = preload("res://data/fighters/delivery_drone.tres")
 const SEED := 20261215
 
 var world: World
 var router := InputRouter.new()
 var views: Dictionary = {}  # Fighter.id -> FighterView
+var projectile_views: Dictionary = {}  # Projectile.id -> ProjectileView
 var debug_draw := false
 var paused := false
 var step_once := false
@@ -32,11 +34,14 @@ func _ready() -> void:
 func _reset() -> void:
 	world = World.new(SEED)
 	world.wave_enemy = PACKER
-	world.wave_elite = BOT
+	world.wave_extras.assign([BOT, DRONE])
 	world.waves_enabled = true
 	for v in views.values():
 		v.queue_free()
 	views.clear()
+	for v in projectile_views.values():
+		v.queue_free()
+	projectile_views.clear()
 	effects.clear()
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
@@ -75,6 +80,11 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
 					lines[world.tick_count % lines.size()], Color("c9b6f2"), 10)
 			effects.add_hit(Vector2(e.x / World.FP + e.facing * 18, (e.y - e.h) / World.FP), 1)
+		elif e.type == "burst":
+			effects.add_hit(Vector2(e.x / World.FP, e.y / World.FP - 6), 2)
+		elif e.type == "reflect":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 12), "ZURÜCK AN ABSENDER!", Color("ffd23f"), 10)
+			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 4)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
 	effects.advance()
@@ -107,6 +117,20 @@ func _sync_views() -> void:
 		if not alive.has(id):
 			views[id].queue_free()
 			views.erase(id)
+	var live := {}
+	for p in world.projectiles:
+		live[p.id] = true
+		var pv: ProjectileView = projectile_views.get(p.id)
+		if pv == null:
+			pv = ProjectileView.new()
+			pv.projectile = p
+			actors.add_child(pv)
+			projectile_views[p.id] = pv
+		pv.sync()
+	for id in projectile_views.keys():
+		if not live.has(id):
+			projectile_views[id].queue_free()
+			projectile_views.erase(id)
 	hud.debug_draw = debug_draw
 	hud.paused = paused
 

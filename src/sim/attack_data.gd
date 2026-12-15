@@ -46,6 +46,23 @@ extends Resource
 ## Wie viele Frames ab Start der Vorwärtsschritt dauert.
 @export var move_frames: int = 0
 
+@export_group("Geschoss")
+## In diesem Frame wird ein Geschoss erzeugt (-1 = keins).
+@export var projectile_frame: int = -1
+## Wirkung beim Aufprall auf ein Ziel.
+@export var projectile_impact: AttackData
+## Wirkung, wenn ein Spieler es zurückgeschlagen hat (leer = projectile_impact).
+@export var projectile_reflect: AttackData
+@export var projectile_reflectable: bool = true
+## Startpunkt relativ zur Figur (px, in Blickrichtung / über dem Boden).
+@export var projectile_offset_x: int = 10
+@export var projectile_offset_h: int = 0
+## Startgeschwindigkeit (px/Tick, x in Blickrichtung) und Schwerkraft.
+@export var projectile_vx: float = 2.0
+@export var projectile_vh: float = 0.0
+@export var projectile_gravity: float = 0.3
+@export var projectile_size: int = 14
+
 @export_group("Combo")
 ## Ab diesem Frame darf eine gepufferte Eingabe die nächste Stufe starten.
 @export var cancel_start: int = 8
@@ -61,6 +78,8 @@ extends Resource
 
 func first_active_frame() -> int:
 	var first := total_frames
+	if projectile_frame >= 0:
+		first = projectile_frame
 	for hb in hitboxes:
 		first = mini(first, hb.frame_start)
 	return first

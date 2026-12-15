@@ -72,6 +72,17 @@ func _init() -> void:
 		{"damage": 10, "hitstop": 6, "hitstun": 24, "knockback_x": 4.0, "move_x": 1.5,
 		"move_frames": 16, "screen_shake": 2})
 
+	# --- Lieferdrohne: wirft Pakete aus der Luft ---------------------------
+	var package_hit := _attack(&"drone_package_impact", 1, 99, [],
+		{"damage": 8, "hitstop": 5, "hitstun": 20, "knockback_x": 2.0})
+	var package_back := _attack(&"drone_package_reflected", 1, 99, [],
+		{"damage": 18, "hitstop": 7, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 2, "guard_break": true})
+	var drone_drop := _attack(&"drone_drop", 50, 99, [],
+		{"projectile_frame": 22, "projectile_impact": package_hit, "projectile_reflect": package_back,
+		"projectile_offset_x": 6, "projectile_offset_h": 0, "projectile_vx": 3.0,
+		"projectile_vh": 0.0, "projectile_gravity": 0.25, "projectile_size": 14})
+
 	var attacks := {
 		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
 		"hero_finisher_down": fin_down, "hero_jab_3": jab3, "hero_jab_2": jab2,
@@ -79,13 +90,16 @@ func _init() -> void:
 		"hero_special_spin": special, "hero_grab_knee": grab_strike, "hero_throw": throw,
 		"hero_super_finish": super_finish, "hero_super_rush": super_rush,
 		"hero_team_throw_impact": team_throw, "bot_shield_bash": bot_bash,
+		"drone_package_impact": package_hit, "drone_package_reflected": package_back,
+		"drone_drop": drone_drop,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
 	for key in ["hero_finisher_forward", "hero_finisher_up", "hero_finisher_down",
 			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch",
 			"hero_special_spin", "hero_grab_knee", "hero_throw",
-			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact", "bot_shield_bash"]:
+			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact", "bot_shield_bash",
+			"drone_package_impact", "drone_package_reflected", "drone_drop"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -143,6 +157,23 @@ func _init() -> void:
 	bot.ai_turn_delay = 45
 	bot.knockdown_frames = 44
 	_save(bot, "res://data/fighters/service_bot.tres")
+
+	var drone := FighterData.new()
+	drone.display_name = "Lieferdrohne"
+	drone.max_hp = 30
+	drone.walk_speed_x = 1.3
+	drone.walk_speed_y = 0.9
+	drone.gravity = 0.45
+	drone.body_width = 34
+	drone.body_height = 26
+	drone.body_depth = 6
+	drone.color = Color("5e9e8f")
+	drone.combo_start = drone_drop
+	drone.hover_height = 92
+	drone.ai_strike_range = 90
+	drone.knockdown_frames = 50
+	drone.getup_frames = 30
+	_save(drone, "res://data/fighters/delivery_drone.tres")
 
 	print("Daten erzeugt.")
 	quit()
