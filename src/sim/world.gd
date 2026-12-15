@@ -216,6 +216,38 @@ func spawn_projectile(f: Fighter, a: AttackData) -> Projectile:
 	return p
 
 
+## Premium-Upgrade: verstärkt den nächsten unverstärkten Kollegen in Reichweite.
+func apply_buff(caster: Fighter, a: AttackData) -> Fighter:
+	var best: Fighter = null
+	var best_d := 0
+	for f in fighters:
+		if f == caster or f.team != caster.team or not f.is_alive() or f.buff_timer > 0:
+			continue
+		if f.data.ai_role != 0:
+			continue
+		var d := absi(f.x - caster.x) + absi(f.y - caster.y)
+		if d > a.buff_range * FP:
+			continue
+		if best == null or d < best_d:
+			best = f
+			best_d = d
+	if best != null:
+		best.buff_timer = a.buff_duration
+		events.append({"type": "buff", "x": best.x, "y": best.y, "h": best.h + best.data.body_height * FP,
+			"caster": caster.id, "target": best.id})
+	return best
+
+
+## Gibt es einen Kollegen, den `caster` verstärken könnte?
+func has_buff_target(caster: Fighter, a: AttackData) -> bool:
+	for f in fighters:
+		if f == caster or f.team != caster.team or not f.is_alive() or f.buff_timer > 0 or f.data.ai_role != 0:
+			continue
+		if absi(f.x - caster.x) + absi(f.y - caster.y) <= a.buff_range * FP:
+			return true
+	return false
+
+
 func fighter_by_id(fid: int) -> Fighter:
 	for f in fighters:
 		if f.id == fid:
@@ -423,7 +455,7 @@ func _separate_enemies() -> void:
 
 func clamp_fighter(f: Fighter) -> void:
 	f.y = clampi(f.y, FLOOR_MIN_Y, FLOOR_MAX_Y)
-	if f.team == 0:
+	if f.team == 0 or f.data.stay_on_screen:
 		f.x = clampi(f.x, camera_x + SCREEN_MARGIN, camera_x + VIEW_W - SCREEN_MARGIN)
 	else:
 		f.x = clampi(f.x, -ENEMY_MARGIN, LEVEL_W + ENEMY_MARGIN)

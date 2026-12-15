@@ -79,6 +79,12 @@ func _draw() -> void:
 	draw_rect(body.grow(1), Color(OUTLINE, color.a))
 	draw_rect(body, color)
 	_draw_head(body, f)
+	if f.buff_timer > 0 and f.is_alive():
+		# Goldener Rahmen = Premium-Upgrade
+		var glow := Color("ffd23f") if (f.buff_timer / 6) % 2 == 0 else Color("fff3a0")
+		draw_rect(body.grow(3), glow, false, 2.0)
+	if f.data.ai_role == 1 and f.is_alive():
+		_draw_tie(body, f)
 	if f.is_flyer() and lift > 0:
 		_draw_rotors(body, f)
 	if f.data.front_guard and f.state in [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.BLOCK, Fighter.State.ATTACK]:
@@ -114,6 +120,18 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_tie(body: Rect2, f: Fighter) -> void:
+	# Krawatte und beim Anpreisen eine Sprechblase mit Prozentzeichen
+	var tx := body.get_center().x - 2
+	draw_rect(Rect2(tx, body.position.y + 20, 4, 18), Color("e04848"))
+	if f.state == Fighter.State.ATTACK and f.attack != null and f.attack.buff_frame >= 0:
+		var bubble := Rect2(body.get_center().x - 10, body.position.y - 22, 20, 14)
+		draw_rect(bubble.grow(1), OUTLINE)
+		draw_rect(bubble, Color.WHITE)
+		draw_string(ThemeDB.fallback_font, Vector2(bubble.position.x + 4, bubble.position.y + 11), "%",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e04848"))
 
 
 func _draw_rotors(body: Rect2, f: Fighter) -> void:

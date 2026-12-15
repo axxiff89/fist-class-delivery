@@ -57,6 +57,8 @@ func think(world: World) -> int:
 		_drop_token(world)
 		mode = Mode.WAIT
 		return 0
+	if f.data.ai_role == 1:
+		return _think_support(world, target)
 
 	if cooldown > 0:
 		cooldown -= 1
@@ -102,6 +104,39 @@ func think(world: World) -> int:
 				mode = Mode.RECOVER
 				cooldown = world.rng.range_i(50, 110)
 	return bits
+
+
+## Unterstützer (Upselling-Verkäufer): hält Abstand, flieht vor Spielern und
+## verstärkt Kollegen, statt selbst anzugreifen. Braucht kein Token.
+func _think_support(world: World, target: Fighter) -> int:
+	var f := fighter
+	if cooldown > 0:
+		cooldown -= 1
+	var side := 1 if f.x >= target.x else -1
+	var dist := absi(f.x - target.x) / World.FP
+	if f.state == Fighter.State.ATTACK:
+		f.face_override = facing_dir
+		return 0
+	var cast := f.data.combo_start
+	if dist < f.data.ai_flee_range:
+		# Flucht: weg vom Spieler, beim Bildrand in der Tiefe ausweichen
+		var flee_x := target.x + side * (f.data.ai_keep_distance + 60) * World.FP
+		var dodge_y := target.y - signi(target.y - f.y) * 60 * World.FP
+		facing_dir = side
+		f.face_override = facing_dir
+		mode = Mode.WAIT
+		return _move_to(flee_x, dodge_y, 4)
+	_turn_towards(-side)
+	f.face_override = facing_dir
+	if cooldown == 0 and cast != null and world.has_buff_target(f, cast) \
+			and f.is_actionable() and not (f.prev_input & InputBits.ATTACK):
+		cooldown = world.rng.range_i(240, 330)
+		return InputBits.ATTACK
+	reroll_timer -= 1
+	if reroll_timer <= 0:
+		reroll_timer = world.rng.range_i(90, 150)
+		wait_dy = world.rng.range_i(-40, 40)
+	return _move_to(target.x + side * f.data.ai_keep_distance * World.FP, target.y + wait_dy * World.FP, 10)
 
 
 ## Langsame Gegner (z. B. der Bot mit Schild) drehen sich verzögert um.

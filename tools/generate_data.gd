@@ -83,6 +83,10 @@ func _init() -> void:
 		"projectile_offset_x": 6, "projectile_offset_h": 0, "projectile_vx": 3.0,
 		"projectile_vh": 0.0, "projectile_gravity": 0.25, "projectile_size": 14})
 
+	# --- Upselling-Verkäufer: verstärkt Kollegen ---------------------------
+	var pitch := _attack(&"seller_pitch", 48, 99, [],
+		{"buff_frame": 30, "buff_duration": 600, "buff_range": 260})
+
 	var attacks := {
 		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
 		"hero_finisher_down": fin_down, "hero_jab_3": jab3, "hero_jab_2": jab2,
@@ -91,7 +95,7 @@ func _init() -> void:
 		"hero_super_finish": super_finish, "hero_super_rush": super_rush,
 		"hero_team_throw_impact": team_throw, "bot_shield_bash": bot_bash,
 		"drone_package_impact": package_hit, "drone_package_reflected": package_back,
-		"drone_drop": drone_drop,
+		"drone_drop": drone_drop, "seller_pitch": pitch,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
@@ -99,7 +103,7 @@ func _init() -> void:
 			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch",
 			"hero_special_spin", "hero_grab_knee", "hero_throw",
 			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact", "bot_shield_bash",
-			"drone_package_impact", "drone_package_reflected", "drone_drop"]:
+			"drone_package_impact", "drone_package_reflected", "drone_drop", "seller_pitch"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -174,6 +178,22 @@ func _init() -> void:
 	drone.knockdown_frames = 50
 	drone.getup_frames = 30
 	_save(drone, "res://data/fighters/delivery_drone.tres")
+
+	var seller := FighterData.new()
+	seller.display_name = "Upselling-Verkäufer"
+	seller.max_hp = 35
+	seller.walk_speed_x = 1.7
+	seller.walk_speed_y = 1.1
+	seller.body_width = 26
+	seller.body_height = 80
+	seller.body_depth = 5
+	seller.color = Color("3f7fbf")
+	seller.combo_start = pitch
+	seller.ai_role = 1
+	seller.ai_keep_distance = 170
+	seller.ai_flee_range = 110
+	seller.stay_on_screen = true
+	_save(seller, "res://data/fighters/upselling_seller.tres")
 
 	print("Daten erzeugt.")
 	quit()

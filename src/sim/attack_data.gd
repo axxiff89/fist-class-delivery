@@ -63,6 +63,14 @@ extends Resource
 @export var projectile_gravity: float = 0.3
 @export var projectile_size: int = 14
 
+@export_group("Verstärkung")
+## In diesem Frame verstärkt der Angreifer einen Kollegen (-1 = nie).
+@export var buff_frame: int = -1
+## Dauer der Verstärkung in Ticks.
+@export var buff_duration: int = 600
+## Reichweite (px), in der ein Kollege gesucht wird.
+@export var buff_range: int = 240
+
 @export_group("Combo")
 ## Ab diesem Frame darf eine gepufferte Eingabe die nächste Stufe starten.
 @export var cancel_start: int = 8
@@ -80,6 +88,8 @@ func first_active_frame() -> int:
 	var first := total_frames
 	if projectile_frame >= 0:
 		first = projectile_frame
+	if buff_frame >= 0:
+		first = mini(first, buff_frame)
 	for hb in hitboxes:
 		first = mini(first, hb.frame_start)
 	return first

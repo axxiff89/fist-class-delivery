@@ -42,6 +42,10 @@ const GRAB_RELEASE_RECOVERY := 10
 ## Schild: Einfrieren beider Seiten bei einem geblockten Treffer.
 const BLOCK_HITSTOP := 4
 
+## Premium-Upgrade: mehr Schaden (Prozent) und Panzerung gegen leichte Treffer.
+const BUFF_DAMAGE_PERCENT := 150
+const BUFF_ARMOR_BELOW := 6
+
 ## Super-Leiste: Größe eines Segments und Zuwachs.
 const SUPER_MAX := 100
 const PARRY_METER := 20
@@ -76,6 +80,8 @@ var hp: int = 100
 var energy: int = 0
 var _energy_timer: int = 0
 var super_meter: int = 0
+## Premium-Upgrade vom Verkäufer (Restdauer in Ticks).
+var buff_timer: int = 0
 
 var attack: AttackData
 var attack_frame: int = 0
@@ -265,6 +271,8 @@ func step(world: World) -> void:
 	was_hit = false
 	if invuln_timer > 0:
 		invuln_timer -= 1
+	if buff_timer > 0:
+		buff_timer -= 1
 	_regen_energy()
 
 	if combo_timer > 0:
@@ -404,6 +412,8 @@ func _step_attack(world: World) -> void:
 	attack_frame += 1
 	if attack_frame == attack.projectile_frame:
 		world.spawn_projectile(self, attack)
+	if attack_frame == attack.buff_frame:
+		world.apply_buff(self, attack)
 	if attack.rehit_interval > 0 and attack_frame % attack.rehit_interval == 0:
 		hit_ids.clear()
 	if attack_frame >= attack.cancel_start:
@@ -909,15 +919,22 @@ func _on_land() -> void:
 func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	if dir == 0:
 		dir = attacker.facing
+	var damage := a.damage
+	if attacker != self and attacker.buff_timer > 0:
+		damage = damage * BUFF_DAMAGE_PERCENT / 100
+	hp = maxi(0, hp - damage)
+	add_meter(damage / 2)
+	hitstop = a.hitstop
+	was_hit = true
+	# Premium-Panzerung: leichte Treffer am Boden unterbrechen nicht.
+	if buff_timer > 0 and h == 0 and hp > 0 and not a.knockdown and a.knockback_h <= 0.0 \
+			and a.damage < BUFF_ARMOR_BELOW and state != State.LAUNCHED:
+		return
 	_release_grab()
 	_release_carry()
 	grabbed_by = null
 	revive_target = null
 	thrown_safe = false
-	hp = maxi(0, hp - a.damage)
-	add_meter(a.damage / 2)
-	hitstop = a.hitstop
-	was_hit = true
 	attack = null
 	buffer_attack = 0
 	buffer_jump = 0
@@ -947,5 +964,5 @@ func checksum_into(acc: PackedInt64Array) -> void:
 		attack_frame, hitstop, juggle, buffer_attack, buffer_jump, buffer_dodge, buffer_special,
 		combo_hits, energy, invuln_timer, grab_strikes, grab_cooldown,
 		grab_target.id if grab_target else 0, 1 if thrown_attack else 0,
-		super_meter, buffer_super, buffer_taunt, thrown_target_team, 1 if thrown_safe else 0,
+		super_meter, buffer_super, buffer_taunt, buff_timer, thrown_target_team, 1 if thrown_safe else 0,
 		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0]))
