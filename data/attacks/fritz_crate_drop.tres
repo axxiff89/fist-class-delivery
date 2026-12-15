@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_238ef"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_crate_impact.tres" id="2_falsr"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_crate_reflected.tres" id="3_1nghy"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="4_ap25p"]
+
+[resource]
+script = ExtResource("4_ap25p")
+id = &"fritz_crate_drop"
+total_frames = 40
+projectile_frame = 16
+projectile_impact = ExtResource("2_falsr")
+projectile_reflect = ExtResource("3_1nghy")
+projectile_offset_h = 220
+projectile_vx = 0.0
+projectile_gravity = 0.35
+projectile_size = 20
+projectile_at_target = true
+cancel_start = 99

@@ -87,6 +87,37 @@ func _init() -> void:
 	var pitch := _attack(&"seller_pitch", 48, 99, [],
 		{"buff_frame": 30, "buff_duration": 600, "buff_range": 260})
 
+	# --- Boss Fritz Gabelmann --------------------------------------------
+	var charge := _attack(&"fritz_forklift_charge", 96, 99, [_hb(34, 86, 36, 0, 40, 56, 14)],
+		{"damage": 14, "hitstop": 6, "hitstun": 30, "knockback_x": 5.0, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 4, "move_x": 6.5, "move_start": 34, "move_frames": 86})
+	var pallet_hit := _attack(&"fritz_pallet_impact", 1, 99, [],
+		{"damage": 10, "hitstop": 6, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 2})
+	var pallet := _attack(&"fritz_pallet_throw", 44, 99, [],
+		{"projectile_frame": 18, "projectile_impact": pallet_hit, "projectile_reflectable": false,
+		"projectile_offset_x": 30, "projectile_offset_h": 50, "projectile_vx": 4.0,
+		"projectile_vh": 4.0, "projectile_gravity": 0.3, "projectile_size": 22})
+	var crate_hit := _attack(&"fritz_crate_impact", 1, 99, [],
+		{"damage": 12, "hitstop": 6, "hitstun": 30, "knockback_x": 2.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 2})
+	var crate_back := _attack(&"fritz_crate_reflected", 1, 99, [],
+		{"damage": 25, "hitstop": 8, "hitstun": 30, "knockback_x": 0.0, "screen_shake": 4,
+		"guard_break": true})
+	var crate := _attack(&"fritz_crate_drop", 40, 99, [],
+		{"projectile_frame": 16, "projectile_impact": crate_hit, "projectile_reflect": crate_back,
+		"projectile_at_target": true, "projectile_offset_h": 220, "projectile_vx": 0.0,
+		"projectile_vh": 0.0, "projectile_gravity": 0.35, "projectile_size": 20})
+	var clip3 := _attack(&"fritz_clipboard_3", 26, 99, [_hb(7, 9, 24, 40, 34, 24, 10)],
+		{"damage": 9, "hitstop": 6, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 3, "move_x": 2.0, "move_frames": 6})
+	var clip2 := _attack(&"fritz_clipboard_2", 16, 8, [_hb(4, 6, 22, 44, 30, 18, 9)],
+		{"damage": 7, "hitstop": 4, "hitstun": 16, "knockback_x": 1.0, "move_x": 1.5,
+		"move_frames": 4, "next": clip3})
+	var clip1 := _attack(&"fritz_clipboard_1", 16, 8, [_hb(4, 6, 22, 44, 30, 18, 9)],
+		{"damage": 7, "hitstop": 4, "hitstun": 16, "knockback_x": 1.0, "move_x": 1.5,
+		"move_frames": 4, "next": clip2})
+
 	var attacks := {
 		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
 		"hero_finisher_down": fin_down, "hero_jab_3": jab3, "hero_jab_2": jab2,
@@ -96,6 +127,10 @@ func _init() -> void:
 		"hero_team_throw_impact": team_throw, "bot_shield_bash": bot_bash,
 		"drone_package_impact": package_hit, "drone_package_reflected": package_back,
 		"drone_drop": drone_drop, "seller_pitch": pitch,
+		"fritz_forklift_charge": charge, "fritz_pallet_impact": pallet_hit,
+		"fritz_pallet_throw": pallet, "fritz_crate_impact": crate_hit,
+		"fritz_crate_reflected": crate_back, "fritz_crate_drop": crate,
+		"fritz_clipboard_3": clip3, "fritz_clipboard_2": clip2, "fritz_clipboard_1": clip1,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
@@ -103,7 +138,10 @@ func _init() -> void:
 			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch",
 			"hero_special_spin", "hero_grab_knee", "hero_throw",
 			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact", "bot_shield_bash",
-			"drone_package_impact", "drone_package_reflected", "drone_drop", "seller_pitch"]:
+			"drone_package_impact", "drone_package_reflected", "drone_drop", "seller_pitch",
+			"fritz_forklift_charge", "fritz_pallet_impact", "fritz_pallet_throw",
+			"fritz_crate_impact", "fritz_crate_reflected", "fritz_crate_drop",
+			"fritz_clipboard_3", "fritz_clipboard_2", "fritz_clipboard_1"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -194,6 +232,60 @@ func _init() -> void:
 	seller.ai_flee_range = 110
 	seller.stay_on_screen = true
 	_save(seller, "res://data/fighters/upselling_seller.tres")
+
+	# Boss: eine FighterData je Phase, Lebensenergie läuft durch
+	var f1 := FighterData.new()
+	f1.display_name = "Fritz Gabelmann"
+	f1.max_hp = 300
+	f1.walk_speed_x = 1.6
+	f1.walk_speed_y = 1.0
+	f1.body_width = 72
+	f1.body_height = 70
+	f1.body_depth = 10
+	f1.color = Color("d98c2b")
+	f1.combo_start = charge
+	f1.special = pallet
+	f1.heavy = true
+	f1.front_guard = true
+	f1.block_frames = 8
+	f1.stay_on_screen = true
+	f1.look = &"forklift"
+	f1.knockdown_frames = 60
+	_save(f1, "res://data/fighters/fritz_1_forklift.tres")
+
+	var f2 := FighterData.new()
+	f2.display_name = "Fritz Gabelmann"
+	f2.max_hp = 300
+	f2.walk_speed_x = 2.6
+	f2.walk_speed_y = 1.2
+	f2.body_width = 40
+	f2.body_height = 80
+	f2.body_depth = 10
+	f2.color = Color("d98c2b")
+	f2.combo_start = clip1
+	f2.special = crate
+	f2.heavy = true
+	f2.hover_height = 60
+	f2.stay_on_screen = true
+	f2.look = &"shelf"
+	_save(f2, "res://data/fighters/fritz_2_shelf.tres")
+
+	var f3 := FighterData.new()
+	f3.display_name = "Fritz Gabelmann"
+	f3.max_hp = 300
+	f3.walk_speed_x = 2.3
+	f3.walk_speed_y = 1.5
+	f3.body_width = 28
+	f3.body_height = 86
+	f3.body_depth = 6
+	f3.color = Color("8a6d4a")
+	f3.combo_start = clip1
+	f3.ai_strike_range = 32
+	f3.stay_on_screen = true
+	f3.look = &"foot"
+	f3.knockdown_frames = 40
+	f3.getup_frames = 18
+	_save(f3, "res://data/fighters/fritz_3_foot.tres")
 
 	print("Daten erzeugt.")
 	quit()

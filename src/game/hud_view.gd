@@ -53,6 +53,17 @@ func _draw() -> void:
 		if p.combo_hits >= 2:
 			draw_string(font, Vector2(x + 4, 58), "%d TREFFER" % p.combo_hits, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd23f"))
 
+	# Boss-Leiste unten
+	var boss := world.boss
+	if boss != null and boss.is_alive():
+		draw_rect(Rect2(120, 318, 400, 22), Color(0, 0, 0, 0.55))
+		draw_string(font, Vector2(126, 329), "FRITZ GABELMANN, LAGERLEITER", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("ffd23f"))
+		draw_rect(Rect2(124, 331, 392, 6), Color("1d1626"))
+		draw_rect(Rect2(125, 332, 390 * boss.hp / boss.data.max_hp, 4), Color("e04848"))
+		for mark in [1, 2]:
+			draw_rect(Rect2(125 + 390 * mark / 3, 330, 1, 8), Color.WHITE)
+	if world.boss_defeated:
+		draw_string(font, Vector2(0, 110), "PUDDING GERETTET!", HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color("ffd23f"))
 	var info := "Welle %d   Gegner %d   Angriffs-Tokens %d/%d" % [
 		world.wave_number, world.enemy_count(), world.tokens.holders.size(), world.tokens.max_tokens]
 	draw_string(font, Vector2(6, 354), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))

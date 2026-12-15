@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_jj5ov"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_pk8w2"]
+
+[sub_resource type="Resource" id="Resource_cdolv"]
+script = ExtResource("1_jj5ov")
+frame_start = 34
+frame_end = 86
+offset_x = 36
+offset_h = 0
+width = 40
+height = 56
+depth = 14
+
+[resource]
+script = ExtResource("2_pk8w2")
+id = &"fritz_forklift_charge"
+total_frames = 96
+hitboxes = Array[ExtResource("1_jj5ov")]([SubResource("Resource_cdolv")])
+damage = 14
+hitstun = 30
+hitstop = 6
+knockback_x = 5.0
+knockback_h = 4.0
+knockdown = true
+screen_shake = 4
+move_x = 6.5
+move_start = 34
+move_frames = 86
+cancel_start = 99

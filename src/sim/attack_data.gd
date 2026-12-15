@@ -43,6 +43,8 @@ extends Resource
 @export_group("Bewegung")
 ## Vorwärtsschritt während des Angriffs (px/Tick).
 @export var move_x: float = 0.0
+## Ab diesem Frame beginnt der Vorwärtsschritt (z. B. Anlauf vor einem Rammangriff).
+@export var move_start: int = 0
 ## Wie viele Frames ab Start der Vorwärtsschritt dauert.
 @export var move_frames: int = 0
 
@@ -62,6 +64,8 @@ extends Resource
 @export var projectile_vh: float = 0.0
 @export var projectile_gravity: float = 0.3
 @export var projectile_size: int = 14
+## Erscheint über dem nächsten Spieler (projectile_offset_h = Fallhöhe), statt geworfen zu werden.
+@export var projectile_at_target: bool = false
 
 @export_group("Verstärkung")
 ## In diesem Frame verstärkt der Angreifer einen Kollegen (-1 = nie).

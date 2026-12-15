@@ -138,11 +138,17 @@ var _gravity: int
 func _init(p_id: int, p_team: int, p_data: FighterData, p_x: int, p_y: int) -> void:
 	id = p_id
 	team = p_team
-	data = p_data
 	x = p_x
 	y = p_y
+	set_data(p_data)
 	hp = data.max_hp
 	energy = data.max_energy
+
+
+## Tauscht die Werte der Figur aus (z. B. beim Phasenwechsel des Bosses).
+## Lebensenergie bleibt erhalten.
+func set_data(p_data: FighterData) -> void:
+	data = p_data
 	_walk_x = World.fp(data.walk_speed_x)
 	_walk_y = World.fp(data.walk_speed_y)
 	_air_x = World.fp(data.air_speed_x)
@@ -220,6 +226,8 @@ func block(attacker: Fighter) -> void:
 
 ## Kann gepackt werden: steht am Boden und greift gerade nicht an.
 func is_grabbable() -> bool:
+	if data.heavy:
+		return false
 	return h == 0 and invuln_timer == 0 and (state == State.IDLE or state == State.WALK \
 			or state == State.HITSTUN or state == State.BLOCK)
 
@@ -439,7 +447,8 @@ func _step_attack(world: World) -> void:
 		attack = null
 		_set_state(State.IDLE)
 		return
-	vx = facing * World.fp(attack.move_x) if attack_frame < attack.move_frames else 0
+	var moving := attack_frame >= attack.move_start and attack_frame < attack.move_frames
+	vx = facing * World.fp(attack.move_x) if moving else 0
 	vy = 0
 
 
@@ -517,7 +526,7 @@ func start_attack(a: AttackData) -> void:
 		_set_state(State.AIR_ATTACK)
 	else:
 		_set_state(State.ATTACK)
-		vx = facing * World.fp(a.move_x) if a.move_frames > 0 else 0
+		vx = facing * World.fp(a.move_x) if a.move_frames > 0 and a.move_start == 0 else 0
 		vy = 0
 
 
@@ -926,6 +935,10 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	add_meter(damage / 2)
 	hitstop = a.hitstop
 	was_hit = true
+	# Schwergewicht (Boss): nur Schaden, keine Trefferreaktion. Erst der
+	# letzte Treffer wirft ihn um.
+	if data.heavy and hp > 0:
+		return
 	# Premium-Panzerung: leichte Treffer am Boden unterbrechen nicht.
 	if buff_timer > 0 and h == 0 and hp > 0 and not a.knockdown and a.knockback_h <= 0.0 \
 			and a.damage < BUFF_ARMOR_BELOW and state != State.LAUNCHED:

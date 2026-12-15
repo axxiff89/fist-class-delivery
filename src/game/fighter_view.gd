@@ -79,6 +79,14 @@ func _draw() -> void:
 	draw_rect(body.grow(1), Color(OUTLINE, color.a))
 	draw_rect(body, color)
 	_draw_head(body, f)
+	match f.data.look:
+		&"forklift":
+			if f.state != Fighter.State.DEAD:
+				_draw_forklift(body, f, color)
+		&"shelf":
+			_draw_shelf(body, f, lift)
+		&"foot":
+			_draw_clipboard(body, f)
 	if f.buff_timer > 0 and f.is_alive():
 		# Goldener Rahmen = Premium-Upgrade
 		var glow := Color("ffd23f") if (f.buff_timer / 6) % 2 == 0 else Color("fff3a0")
@@ -120,6 +128,54 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_forklift(body: Rect2, f: Fighter, color: Color) -> void:
+	# Mast und Gabeln vorne, Räder unten, Fritz' Kopf in der Kabine
+	var front := body.end.x if f.facing > 0 else body.position.x
+	var dir := f.facing
+	var mast := Rect2(front - (6 if dir > 0 else 0), body.position.y - 16, 6, body.size.y + 16)
+	draw_rect(mast.grow(1), OUTLINE)
+	draw_rect(mast, Color("5a5368"))
+	var fork_x := front if dir > 0 else front - 26
+	var fork_h := body.end.y - 10
+	if f.state == Fighter.State.ATTACK and f.attack != null and f.attack.first_active_frame() > f.attack_frame:
+		fork_h -= (f.attack_frame / 4) % 2 * 4  # Gabeln wippen beim Anlauf
+	draw_rect(Rect2(fork_x, fork_h, 26, 4).grow(1), OUTLINE)
+	draw_rect(Rect2(fork_x, fork_h, 26, 4), Color("c0c0d0"))
+	for wx in [body.position.x + 12, body.end.x - 12]:
+		draw_rect(Rect2(wx - 7, body.end.y - 7, 14, 14).grow(1), OUTLINE)
+		draw_rect(Rect2(wx - 7, body.end.y - 7, 14, 14), Color("2b2140"))
+	var cab := Rect2(body.get_center().x - 10, body.position.y - 18, 20, 18)
+	draw_rect(cab.grow(1), OUTLINE)
+	draw_rect(cab, Color("f1c9a5"))
+	draw_rect(Rect2(cab.position.x, cab.position.y - 4, 20, 5), color.darkened(0.3))  # Mütze
+
+
+func _draw_shelf(body: Rect2, f: Fighter, lift: int) -> void:
+	# Hochregal unter Fritz
+	if lift <= 2:
+		return
+	var w := body.size.x + 30
+	var x0 := body.get_center().x - w / 2
+	draw_rect(Rect2(x0, -lift, 4, lift), Color("6d4c3d"))
+	draw_rect(Rect2(x0 + w - 4, -lift, 4, lift), Color("6d4c3d"))
+	draw_rect(Rect2(x0, -lift, w, 4).grow(1), OUTLINE)
+	draw_rect(Rect2(x0, -lift, w, 4), Color("6d4c3d"))
+	draw_rect(Rect2(x0 + 6, -lift / 2 - 12, 22, 14), Color("c8924a"))
+	draw_rect(Rect2(x0 + w - 30, -lift / 2 - 12, 22, 14), Color("c8924a"))
+
+
+func _draw_clipboard(body: Rect2, f: Fighter) -> void:
+	if not f.is_alive() or f.state == Fighter.State.KNOCKDOWN:
+		return
+	var cx := body.end.x - 2 if f.facing > 0 else body.position.x - 10
+	if f.is_attacking() and f.attack != null and f.attack.is_active(f.attack_frame):
+		cx += f.facing * 14
+	var clip := Rect2(cx, body.position.y + 30, 12, 16)
+	draw_rect(clip.grow(1), OUTLINE)
+	draw_rect(clip, Color("f4efe1"))
+	draw_rect(Rect2(clip.position.x + 3, clip.position.y - 2, 6, 3), Color("9a9aa8"))
 
 
 func _draw_tie(body: Rect2, f: Fighter) -> void:

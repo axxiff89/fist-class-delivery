@@ -10,6 +10,11 @@ const PACKER: FighterData = preload("res://data/fighters/packer.tres")
 const BOT: FighterData = preload("res://data/fighters/service_bot.tres")
 const DRONE: FighterData = preload("res://data/fighters/delivery_drone.tres")
 const SELLER: FighterData = preload("res://data/fighters/upselling_seller.tres")
+const FRITZ: Array[FighterData] = [
+	preload("res://data/fighters/fritz_1_forklift.tres"),
+	preload("res://data/fighters/fritz_2_shelf.tres"),
+	preload("res://data/fighters/fritz_3_foot.tres"),
+]
 const SEED := 20261215
 
 var world: World
@@ -36,6 +41,8 @@ func _reset() -> void:
 	world = World.new(SEED)
 	world.wave_enemy = PACKER
 	world.wave_extras.assign([BOT, DRONE, SELLER])
+	world.boss_phases.assign(FRITZ)
+	world.boss_wave = 5
 	world.waves_enabled = true
 	for v in views.values():
 		v.queue_free()
@@ -85,6 +92,18 @@ func _physics_process(_delta: float) -> void:
 			var pitches := ["PREMIUM!", "Jetzt mit Turbo!", "Nur heute!", "Plus-Abo aktiviert!"]
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10),
 					pitches[world.tick_count % pitches.size()], Color("ffd23f"), 12)
+		elif e.type == "boss_intro":
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 120), "FRITZ GABELMANN, LAGERLEITER", Color("ffd23f"), 16)
+		elif e.type == "boss_phase":
+			var names := {2: "AB INS HOCHREGAL!", 3: "DER STAPLER IST HIN!"}
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), names.get(e.phase, ""), Color("e04848"), 14)
+			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 10)
+			_shake = maxi(_shake, 14)
+		elif e.type == "reinforce":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), "VERSTÄRKUNG ZU MIR!", Color("e04848"), 10)
+		elif e.type == "boss_defeated":
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), "PUDDING GERETTET!", Color("ffd23f"), 24)
+			_shake = maxi(_shake, 16)
 		elif e.type == "burst":
 			effects.add_hit(Vector2(e.x / World.FP, e.y / World.FP - 6), 2)
 		elif e.type == "reflect":
@@ -154,3 +173,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			step_once = true
 		KEY_F5:
 			_reset()
+		KEY_F6:
+			# Boss sofort rufen (zum Testen)
+			if world.boss == null:
+				world.spawn_boss(world.camera_x + World.VIEW_W - 100 * World.FP, World.FLOOR_MIN_Y + 50 * World.FP)

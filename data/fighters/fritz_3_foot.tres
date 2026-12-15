@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_ycy3x"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_xldvo"]
+
+[resource]
+script = ExtResource("2_xldvo")
+display_name = "Fritz Gabelmann"
+max_hp = 300
+walk_speed_x = 2.3
+walk_speed_y = 1.5
+body_width = 28
+body_height = 86
+body_depth = 6
+color = Color(0.5411765, 0.42745098, 0.2901961, 1)
+combo_start = ExtResource("1_ycy3x")
+look = &"foot"
+stay_on_screen = true
+ai_strike_range = 32
+knockdown_frames = 40
+getup_frames = 18
