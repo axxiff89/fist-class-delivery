@@ -1,15 +1,14 @@
-class_name PackerBrain
+class_name EnemyBrain
 extends RefCounted
-## KI des Grund-Gegners "Packer".
+## Nahkampf-KI für Gegner (Packer, Kundenservice-Bot, ...).
 ##
-## Die KI drückt dieselben Tasten wie ein Spieler (InputBits), damit Gegner
+## Unterschiede zwischen Gegnertypen kommen aus FighterData (Schlagweite,
+## Drehverzögerung), nicht aus eigenem Code. Die KI drückt dieselben Tasten wie ein Spieler (InputBits), damit Gegner
 ## exakt dieselben Regeln für Bewegung und Angriffe nutzen.
 ## Ablauf: Warten/Kreisen -> Token holen -> Anlaufen -> Zuschlagen -> Pause.
 
 enum Mode { WAIT, APPROACH, STRIKE, RECOVER }
 
-## Abstand zur Zielmitte, aus dem der Packer zuschlägt (px).
-const STRIKE_RANGE := 36
 ## Toleranzen beim Anlaufen (px).
 const ALIGN_X := 6
 const ALIGN_Y := 3
@@ -26,15 +25,22 @@ var cooldown: int = 30
 var wait_dx: int = 100
 var wait_dy: int = 0
 var reroll_timer: int = 0
+## Blickrichtung, die die KI vorgibt. Dreht sich mit Verzögerung (ai_turn_delay).
+var facing_dir: int = -1
+var turn_timer: int = 0
 
 
 func _init(f: Fighter) -> void:
 	fighter = f
+	facing_dir = f.facing
 
 
 func think(world: World) -> int:
 	var f := fighter
 	f.face_override = 0
+	if f.state == Fighter.State.BLOCK:
+		f.face_override = facing_dir
+		return 0
 	if not f.is_alive():
 		_drop_token(world)
 		return 0
@@ -54,9 +60,11 @@ func think(world: World) -> int:
 
 	if cooldown > 0:
 		cooldown -= 1
-	# Seite, auf der der Packer zum Ziel steht.
+	# Seite, auf der der Gegner zum Ziel steht.
 	var side := 1 if f.x >= target.x else -1
-	f.face_override = -side
+	_turn_towards(-side)
+	f.face_override = facing_dir
+	var strike_range := f.data.ai_strike_range
 	var bits := 0
 
 	match mode:
@@ -79,8 +87,9 @@ func think(world: World) -> int:
 				mode = Mode.WAIT
 				cooldown = 40
 			else:
-				var gx := target.x + side * STRIKE_RANGE * World.FP
-				if absi(f.x - gx) <= ALIGN_X * World.FP and absi(f.y - target.y) <= ALIGN_Y * World.FP:
+				var gx := target.x + side * strike_range * World.FP
+				if absi(f.x - gx) <= ALIGN_X * World.FP and absi(f.y - target.y) <= ALIGN_Y * World.FP \
+						and facing_dir == -side:
 					if f.is_actionable() and not (f.prev_input & InputBits.ATTACK):
 						bits |= InputBits.ATTACK
 						mode = Mode.STRIKE
@@ -93,6 +102,18 @@ func think(world: World) -> int:
 				mode = Mode.RECOVER
 				cooldown = world.rng.range_i(50, 110)
 	return bits
+
+
+## Langsame Gegner (z. B. der Bot mit Schild) drehen sich verzögert um.
+## So kann man hinter sie laufen.
+func _turn_towards(dir: int) -> void:
+	if dir == facing_dir:
+		turn_timer = 0
+		return
+	turn_timer += 1
+	if turn_timer > fighter.data.ai_turn_delay:
+		facing_dir = dir
+		turn_timer = 0
 
 
 func _move_to(gx: int, gy: int, deadzone_px: int) -> int:
@@ -115,4 +136,5 @@ func _drop_token(world: World) -> void:
 
 
 func checksum_into(acc: PackedInt64Array) -> void:
-	acc.append_array(PackedInt64Array([fighter.id, mode, timer, cooldown, wait_dx, wait_dy, reroll_timer]))
+	acc.append_array(PackedInt64Array([fighter.id, mode, timer, cooldown, wait_dx, wait_dy, reroll_timer,
+		facing_dir, turn_timer]))

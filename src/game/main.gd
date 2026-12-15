@@ -7,6 +7,7 @@ extends Node2D
 
 const HERO: FighterData = preload("res://data/fighters/test_hero.tres")
 const PACKER: FighterData = preload("res://data/fighters/packer.tres")
+const BOT: FighterData = preload("res://data/fighters/service_bot.tres")
 const SEED := 20261215
 
 var world: World
@@ -31,6 +32,7 @@ func _ready() -> void:
 func _reset() -> void:
 	world = World.new(SEED)
 	world.wave_enemy = PACKER
+	world.wave_elite = BOT
 	world.waves_enabled = true
 	for v in views.values():
 		v.queue_free()
@@ -68,6 +70,11 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "HIGH FIVE!", Color("7cc46a"))
 		elif e.type == "revive":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "WIEDER DA!", Color("7cc46a"))
+		elif e.type == "block":
+			var lines := ["Ihr Anruf ist uns wichtig!", "Bitte warten …", "Kein Anschluss!", "Haben Sie es neu gestartet?"]
+			effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
+					lines[world.tick_count % lines.size()], Color("c9b6f2"), 10)
+			effects.add_hit(Vector2(e.x / World.FP + e.facing * 18, (e.y - e.h) / World.FP), 1)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
 	effects.advance()

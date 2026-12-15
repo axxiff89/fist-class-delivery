@@ -7,6 +7,7 @@
 script = ExtResource("2_57bhq")
 id = &"hero_team_throw_impact"
 total_frames = 1
+guard_break = true
 damage = 14
 hitstun = 30
 hitstop = 6

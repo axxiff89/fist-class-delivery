@@ -67,6 +67,16 @@ extends Resource
 ## Wurf (Angriff + Richtung). Der geworfene Gegner trifft andere Gegner.
 @export var throw_attack: AttackData
 
+@export_group("Gegner")
+## Blockt Treffer von vorne (Schild), solange er steht oder läuft.
+@export var front_guard: bool = false
+## Wie lange ein geblockter Treffer ihn zurückwirft.
+@export var block_frames: int = 12
+## KI: Abstand zur Zielmitte, aus dem zugeschlagen wird (px).
+@export var ai_strike_range: int = 36
+## KI: Frames, bis er sich zum Spieler umdreht (0 = sofort).
+@export var ai_turn_delay: int = 0
+
 @export_group("Zu Boden")
 @export var knockdown_frames: int = 36
 @export var getup_frames: int = 24

@@ -79,6 +79,8 @@ func _draw() -> void:
 	draw_rect(body.grow(1), Color(OUTLINE, color.a))
 	draw_rect(body, color)
 	_draw_head(body, f)
+	if f.data.front_guard and f.state in [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.BLOCK, Fighter.State.ATTACK]:
+		_draw_shield(body, f)
 	if f.state == Fighter.State.GRAB:
 		_draw_grab(body, f, color)
 	_draw_coop(body, f, color)
@@ -110,6 +112,18 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_shield(body: Rect2, f: Fighter) -> void:
+	# Schild mit Telefonhörer-Symbol vor dem Körper
+	var sx := body.end.x - 2 if f.facing > 0 else body.position.x - 6
+	if f.state == Fighter.State.ATTACK and f.attack != null and f.attack.is_active(f.attack_frame):
+		sx += f.facing * 10
+	var shield := Rect2(sx, body.position.y + 14, 8, body.size.y - 22)
+	var c := Color("d8d8e8") if f.state != Fighter.State.BLOCK else Color.WHITE
+	draw_rect(shield.grow(1), OUTLINE)
+	draw_rect(shield, c)
+	draw_rect(Rect2(shield.position.x + 2, shield.position.y + 10, 4, 12), Color("9a7fc2"))
 
 
 func _draw_coop(body: Rect2, f: Fighter, color: Color) -> void:

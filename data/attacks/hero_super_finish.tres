@@ -19,6 +19,7 @@ id = &"hero_super_finish"
 total_frames = 34
 hitboxes = Array[ExtResource("1_xqt26")]([SubResource("Resource_f2lun")])
 invuln_frames = 34
+guard_break = true
 builds_meter = false
 damage = 16
 hitstun = 40

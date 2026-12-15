@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/bot_shield_bash.tres" id="1_s12en"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_yukqb"]
+
+[resource]
+script = ExtResource("2_yukqb")
+display_name = "Kundenservice-Bot"
+max_hp = 70
+walk_speed_x = 1.0
+walk_speed_y = 0.7
+gravity = 0.5
+body_width = 34
+body_height = 80
+body_depth = 6
+color = Color(0.6039216, 0.49803922, 0.7607843, 1)
+combo_start = ExtResource("1_s12en")
+front_guard = true
+ai_strike_range = 44
+ai_turn_delay = 45
+knockdown_frames = 44

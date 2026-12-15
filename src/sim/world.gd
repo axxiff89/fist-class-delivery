@@ -42,7 +42,7 @@ var rng: DetRng
 var tokens := AttackTokens.new()
 var fighters: Array[Fighter] = []
 var players: Array[Fighter] = [null, null, null, null]
-var brains: Array[PackerBrain] = []
+var brains: Array[EnemyBrain] = []
 ## Linker Bildrand in Subpixeln.
 var camera_x: int = 0
 ## Restdauer der Zeitlupe (Ticks).
@@ -50,6 +50,8 @@ var slowmo_timer: int = 0
 
 ## Gegnerwellen (für das Test-Level).
 var wave_enemy: FighterData
+## Zusätzlicher, stärkerer Gegner ab Welle 2 (einer pro zwei Wellen, max. 2).
+var wave_elite: FighterData
 var waves_enabled: bool = false
 var wave_number: int = 0
 var wave_timer: int = WAVE_DELAY
@@ -85,8 +87,9 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 func spawn_enemy(data: FighterData, px: int, py: int) -> Fighter:
 	var f := Fighter.new(_next_id, 1, data, px, py)
 	_next_id += 1
+	f.facing = -1 if px > camera_x + VIEW_W / 2 else 1
 	fighters.append(f)
-	brains.append(PackerBrain.new(f))
+	brains.append(EnemyBrain.new(f))
 	return f
 
 
@@ -172,6 +175,12 @@ func _resolve_hits() -> void:
 			_apply_parry(t, a)
 			continue
 		if not t.is_hittable():
+			continue
+		if t.can_guard_against(a, atk):
+			t.block(a)
+			a.hitstop = maxi(a.hitstop, Fighter.BLOCK_HITSTOP)
+			events.append({"type": "block", "x": t.x, "y": t.y,
+				"h": t.h + t.data.body_height * FP / 2, "target": t.id, "facing": t.facing})
 			continue
 		var dir := 0
 		if atk.radial_knockback:
@@ -385,7 +394,10 @@ func _update_waves() -> void:
 		var ex := camera_x - 40 * FP if side < 0 else camera_x + VIEW_W + 40 * FP
 		ex += side * rng.range_i(0, 60) * FP
 		var ey := rng.range_i(FLOOR_MIN_Y / FP, FLOOR_MAX_Y / FP) * FP
-		spawn_enemy(wave_enemy, ex, ey)
+		var kind := wave_enemy
+		if wave_elite != null and i < mini(wave_number / 2, 2):
+			kind = wave_elite
+		spawn_enemy(kind, ex, ey)
 
 
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
