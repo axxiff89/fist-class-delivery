@@ -7,12 +7,14 @@ const HERO_PATH := "res://data/fighters/test_hero.tres"
 const PACKER_PATH := "res://data/fighters/packer.tres"
 const BOT_PATH := "res://data/fighters/service_bot.tres"
 const DRONE_PATH := "res://data/fighters/delivery_drone.tres"
+const SELLER_PATH := "res://data/fighters/upselling_seller.tres"
 const FP := World.FP
 
 var hero: FighterData
 var packer: FighterData
 var bot: FighterData
 var drone: FighterData
+var seller: FighterData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -23,6 +25,7 @@ func _init() -> void:
 	packer = load(PACKER_PATH)
 	bot = load(BOT_PATH)
 	drone = load(DRONE_PATH)
+	seller = load(SELLER_PATH)
 	var tests := [
 		"test_game_scene_loads",
 		"test_determinism",
@@ -83,6 +86,14 @@ func _init() -> void:
 		"test_package_can_be_reflected",
 		"test_package_bursts_on_ground",
 		"test_waves_add_drones_later",
+		"test_seller_buffs_colleague",
+		"test_buffed_enemy_hits_harder",
+		"test_buffed_enemy_shrugs_off_jabs",
+		"test_buffed_enemy_falls_to_finisher",
+		"test_seller_cast_can_be_interrupted",
+		"test_seller_flees",
+		"test_seller_stays_on_screen",
+		"test_waves_add_seller_later",
 	]
 	for t in tests:
 		_current = t
@@ -169,7 +180,7 @@ func test_determinism() -> void:
 	for run in 2:
 		var w := World.new(1234)
 		w.wave_enemy = packer
-		w.wave_extras.assign([bot, drone])
+		w.wave_extras.assign([bot, drone, seller])
 		w.waves_enabled = true
 		w.add_player(0, hero)
 		w.add_player(1, hero)
@@ -1090,3 +1101,101 @@ func test_waves_add_drones_later() -> void:
 		elif f.data == bot:
 			bots += 1
 	_check(w.wave_number == 3 and drones == 1 and bots == 1, "Welle 3: ein Bot und eine Drohne (%d/%d)" % [bots, drones])
+
+
+# --- Upselling-Verkäufer ----------------------------------------------------
+
+func test_seller_buffs_colleague() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var s := w.spawn_enemy(seller, p.x + 200 * FP, p.y)
+	var k := _dummy(w, p.x + 120 * FP, p.y)
+	var buffed := false
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "buff" and e.target == k.id:
+				buffed = true
+		if buffed:
+			break
+	_check(buffed and k.buff_timer > 0, "Verkäufer verstärkt den Packer")
+	_check(s.hp == seller.max_hp, "Verkäufer greift nicht selbst an (unversehrt)")
+
+
+func test_buffed_enemy_hits_harder() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var k := _dummy(w, p.x + 40 * FP, p.y)
+	k.facing = -1
+	k.buff_timer = 600
+	k.start_attack(packer.combo_start)
+	_run(w, 40)
+	var expected := packer.combo_start.damage * Fighter.BUFF_DAMAGE_PERCENT / 100
+	_check(p.hp == p.data.max_hp - expected, "Verstärkter Packer macht %d statt %d Schaden" % [expected, packer.combo_start.damage])
+
+
+func test_buffed_enemy_shrugs_off_jabs() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var k := _place_in_front(w, p)
+	k.buff_timer = 600
+	_press(w, InputBits.ATTACK)
+	_run(w, 6)
+	_check(k.hp < k.data.max_hp, "Jab macht trotzdem Schaden")
+	_check(k.state != Fighter.State.HITSTUN, "Aber er taumelt nicht (Panzerung)")
+
+
+func test_buffed_enemy_falls_to_finisher() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var k := _place_in_front(w, p, 36)
+	k.buff_timer = 600
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_run(w, 16)
+	_check(k.state == Fighter.State.LAUNCHED or k.state == Fighter.State.KNOCKDOWN, "Spezial wirft auch Verstärkte um")
+
+
+func test_seller_cast_can_be_interrupted() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.facing = 1
+	var s := w.spawn_enemy(seller, p.x + 22 * FP, p.y)
+	w.brains.pop_back()
+	var k := _dummy(w, p.x + 120 * FP, p.y)
+	s.start_attack(seller.combo_start)
+	_press(w, InputBits.ATTACK)
+	_run(w, seller.combo_start.buff_frame + 5)
+	_check(k.buff_timer == 0, "Treffer unterbricht das Anpreisen")
+
+
+func test_seller_flees() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	w.camera_x = 0
+	var s := w.spawn_enemy(seller, p.x + 60 * FP, p.y)
+	var x0 := s.x
+	_run(w, 40)
+	_check(s.x - x0 > 30 * FP, "Verkäufer flieht vor dem Spieler (%d px)" % ((s.x - x0) / FP))
+
+
+func test_seller_stays_on_screen() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var s := w.spawn_enemy(seller, p.x + 60 * FP, p.y)
+	_run(w, 400)
+	_check(s.x <= w.camera_x + World.VIEW_W - World.SCREEN_MARGIN, "Verkäufer bleibt im Bild")
+
+
+func test_waves_add_seller_later() -> void:
+	var w := _world_with_hero()
+	w.wave_enemy = packer
+	w.wave_extras.assign([bot, drone, seller])
+	w.waves_enabled = true
+	w.wave_number = 3
+	w.wave_timer = 1
+	w.tick([0, 0, 0, 0])
+	var sellers := 0
+	for f in w.fighters:
+		if f.data == seller:
+			sellers += 1
+	_check(w.wave_number == 4 and sellers == 1, "Ab Welle 4 kommt ein Verkäufer (%d)" % sellers)

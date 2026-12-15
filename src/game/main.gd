@@ -9,6 +9,7 @@ const HERO: FighterData = preload("res://data/fighters/test_hero.tres")
 const PACKER: FighterData = preload("res://data/fighters/packer.tres")
 const BOT: FighterData = preload("res://data/fighters/service_bot.tres")
 const DRONE: FighterData = preload("res://data/fighters/delivery_drone.tres")
+const SELLER: FighterData = preload("res://data/fighters/upselling_seller.tres")
 const SEED := 20261215
 
 var world: World
@@ -34,7 +35,7 @@ func _ready() -> void:
 func _reset() -> void:
 	world = World.new(SEED)
 	world.wave_enemy = PACKER
-	world.wave_extras.assign([BOT, DRONE])
+	world.wave_extras.assign([BOT, DRONE, SELLER])
 	world.waves_enabled = true
 	for v in views.values():
 		v.queue_free()
@@ -80,6 +81,10 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
 					lines[world.tick_count % lines.size()], Color("c9b6f2"), 10)
 			effects.add_hit(Vector2(e.x / World.FP + e.facing * 18, (e.y - e.h) / World.FP), 1)
+		elif e.type == "buff":
+			var pitches := ["PREMIUM!", "Jetzt mit Turbo!", "Nur heute!", "Plus-Abo aktiviert!"]
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10),
+					pitches[world.tick_count % pitches.size()], Color("ffd23f"), 12)
 		elif e.type == "burst":
 			effects.add_hit(Vector2(e.x / World.FP, e.y / World.FP - 6), 2)
 		elif e.type == "reflect":

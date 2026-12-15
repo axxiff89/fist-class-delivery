@@ -64,9 +64,14 @@ Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
   Schläge am Boden erreichen sie nicht: Sprungtritt, Super oder das Paket mit
   einem Schlag **zurück an den Absender** schicken. Getroffen stürzt sie ab und
   steigt danach wieder auf.
+- **Upselling-Verkäufer (ab Welle 4):** bleibt auf Abstand, flieht vor
+  Spielern und verpasst Kollegen ein **Premium-Upgrade** (goldener Rahmen):
+  50 % mehr Schaden und Panzerung gegen leichte Treffer (Jabs unterbrechen
+  nicht mehr, Finisher, Spezial und Würfe schon). Zuerst ausschalten! Ein
+  Treffer während des Anpreisens bricht das Upgrade ab.
 
 Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
-`hover_height`, `ai_strike_range`, `ai_turn_delay`; Geschosse über die
+`hover_height`, `ai_role`, `ai_strike_range`, `ai_turn_delay`; Geschosse über die
 `projectile_*`-Felder in `AttackData`), die KI in `enemy_brain.gd` ist dieselbe.
 
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,

@@ -74,6 +74,14 @@ extends Resource
 @export var front_guard: bool = false
 ## Wie lange ein geblockter Treffer ihn zurückwirft.
 @export var block_frames: int = 12
+## KI-Rolle: 0 = Nahkampf (holt Tokens, greift an), 1 = Unterstützer
+## (hält Abstand, flieht, verstärkt Kollegen).
+@export_enum("Nahkampf", "Unterstützer") var ai_role: int = 0
+## Unterstützer: gewünschter Abstand zum nächsten Spieler und Fluchtdistanz (px).
+@export var ai_keep_distance: int = 170
+@export var ai_flee_range: int = 110
+## Bleibt im sichtbaren Bild (flieht nicht aus dem Bildschirm).
+@export var stay_on_screen: bool = false
 ## KI: Abstand zur Zielmitte, aus dem zugeschlagen wird (px).
 @export var ai_strike_range: int = 36
 ## KI: Frames, bis er sich zum Spieler umdreht (0 = sofort).
