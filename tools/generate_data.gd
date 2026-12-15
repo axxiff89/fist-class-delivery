@@ -40,6 +40,12 @@ func _init() -> void:
 		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 5.0,
 		"knockdown": true, "screen_shake": 3, "energy_cost": 34, "invuln_frames": 14,
 		"radial_knockback": true, "guard_break": true})
+	# Zweiter Spezial (Stufe 3): "Paketschleuder", Aufwärtshaken mit Hochwurf.
+	var special_up := _attack(&"hero_special_up", 34, 99, [_hb(5, 10, 18, 30, 34, 60, 12)],
+		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 0.8, "knockback_h": 9.0,
+		"knockdown": true, "screen_shake": 3, "energy_cost": 30, "invuln_frames": 8,
+		"guard_break": true, "move_x": 1.5, "move_frames": 6})
+	_save(special_up, "res://data/attacks/hero_special_up.tres")
 	# Griff: Knie-Stoß und Wurf. Ohne Hitboxen, werden direkt angewendet.
 	var grab_strike := _attack(&"hero_grab_knee", 14, 99, [],
 		{"damage": 4, "hitstop": 4, "hitstun": 0, "knockback_x": 0.0})
@@ -166,6 +172,15 @@ func _init() -> void:
 	hero.super_attack = super_rush
 	hero.can_coop = true
 	hero.team_throw_attack = team_throw
+	hero.level_ups.assign([
+		_level_up(2, "+20 Lebensenergie", 20, null, 0),
+		_level_up(3, "Neuer Move: Paketschleuder (Spezial + oben)", 0, special_up, 0),
+		_level_up(4, "Zweites Segment der Super-Leiste", 0, null, 2),
+	])
+	hero.costumes.assign([
+		_costume(&"rallye", "Rallye-Rot", 60, Color("d9453a")),
+		_costume(&"nachtschicht", "Nachtschicht", 120, Color("4a6fa5")),
+	])
 	_save(hero, "res://data/fighters/test_hero.tres")
 
 	var packer := FighterData.new()
@@ -324,6 +339,11 @@ func _init() -> void:
 	boss_wave.delay = 30
 	yard.waves.append(boss_wave)
 	lvl.sections.assign([dock, hall, sorting, lift, yard])
+	lvl.orders.assign([
+		_order("no_damage_section", 1, "Ein Abschnitt ganz ohne Schaden", 40),
+		_order("combo", 20, "Eine 20er-Combo", 30),
+		_order("band_throws", 5, "5 Gegner aufs Förderband werfen", 40),
+	])
 	_save(lvl, "res://data/levels/distribution_center.tres")
 
 	print("Daten erzeugt.")
@@ -354,6 +374,34 @@ func _attack(id: StringName, total: int, cancel: int, hitboxes: Array, props: Di
 	for k in props:
 		a.set(k, props[k])
 	return a
+
+
+func _level_up(level: int, text: String, hp: int, sp: AttackData, segments: int) -> LevelUpData:
+	var lu := LevelUpData.new()
+	lu.level = level
+	lu.text = text
+	lu.max_hp_bonus = hp
+	lu.special_up = sp
+	lu.super_segments = segments
+	return lu
+
+
+func _costume(id: StringName, name: String, price: int, color: Color) -> CostumeData:
+	var c := CostumeData.new()
+	c.id = id
+	c.display_name = name
+	c.price = price
+	c.color = color
+	return c
+
+
+func _order(kind: String, target: int, text: String, tips: int) -> OrderData:
+	var o := OrderData.new()
+	o.kind = kind
+	o.target = target
+	o.text = text
+	o.tips = tips
+	return o
 
 
 func _wave(enemies: Array, drop_in: bool, delay: int) -> WaveData:

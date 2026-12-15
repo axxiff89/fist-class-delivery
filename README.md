@@ -106,6 +106,24 @@ Abschnitte und Wellen sind Daten (`LevelData`, `SectionData`, `WaveData`), neue
 Level brauchen keinen Code. Das alte Endlos-Wellen-System gibt es weiter
 (`waves_enabled`), die Tests nutzen es.
 
+### Fortschritt: Erfahrung, Stufen, Trinkgeld
+
+- **Erfahrung** pro Level: K.o. 10, Parade 15, Bandwurf/Versand je 5, Stilpunkte
+  (jeder Treffer zählt so viel wie die laufende Combo, max. 20) / 10, dazu 40
+  je erledigtem Lieferauftrag.
+- **Stufen** pro Held (Slice: 1 bis 4, ab 100/250/450 Erfahrung): Stufe 2
+  +20 Lebensenergie, Stufe 3 **Paketschleuder** (Spezial + oben), Stufe 4
+  zweites Segment der Super-Leiste. Als Daten in `FighterData.level_ups`.
+- **Trinkgeld:** 2 pro K.o., 50 für den Boss, Extra für **Lieferaufträge**
+  (ein Abschnitt ohne Schaden, 20er-Combo, 5 Gegner aufs Förderband).
+- Damit kauft man **Kostüme** (2 pro Held) und den Modifikator
+  **Zerbrechliche Ware** (jeder Treffer tödlich, Boss nimmt dreifachen
+  Schaden). Das Kaufmenü kommt mit den Menüs, `Progress` kann es schon.
+- Combo-Zähler mit Wertung D bis S, Ergebnisbildschirm am Levelende.
+- Gespeichert wird in `user://progress.cfg` (`src/meta/progress.gd`). Der
+  Fortschritt baut vor dem Level nur die `FighterData`, die Simulation bleibt
+  deterministisch.
+
 Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
 `hover_height`, `ai_role`, `ai_strike_range`, `ai_turn_delay`; Geschosse über die
 `projectile_*`-Felder in `AttackData`), die KI in `enemy_brain.gd` ist dieselbe.
@@ -137,6 +155,7 @@ src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   level_data.gd, section_data.gd, wave_data.gd   Level als Daten
   grab_arm.gd       Greifarm der Sortieranlage
   det_rng.gd        Deterministischer Zufall (xorshift32)
+src/meta/   Fortschritt (Erfahrung, Trinkgeld, Kostüme), gespeichert als ConfigFile
 src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD
 data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)
 tests/      Headless-Tests

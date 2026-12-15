@@ -73,6 +73,8 @@ func _strike(world: World, attack: AttackData) -> void:
 			continue
 		if absi(f.x - x) <= REACH_X and absi(f.y - y) <= REACH_Y:
 			f.take_hit(f, attack, 1 if f.x >= x else -1)
+			if f.team != 0 and f.hp == 0:
+				world.credit_ko(f)
 			world.events.append({"type": "arm", "x": f.x, "y": f.y, "h": f.data.body_height * World.FP, "fighter": f.id})
 
 

@@ -90,6 +90,13 @@ var hit_ids: Array[int] = []
 var air_attack_used: bool = false
 ## Vom Förderband versandt (zählt als K.o.).
 var shipped: bool = false
+## Slot des Spielers, der zuletzt getroffen hat (für K.o.-Gutschrift), -1 = keiner.
+var last_hit_by: int = -1
+var ko_credited: bool = false
+## Gesamter erlittener Schaden (für "ohne Schaden"-Aufträge).
+var damage_taken: int = 0
+## Modifikator "Zerbrechliche Ware": jeder Treffer ist tödlich (Boss: dreifach).
+var fragile: bool = false
 
 var hitstop: int = 0
 ## Unverwundbar nach einer Parade.
@@ -205,7 +212,12 @@ func is_standing() -> bool:
 func add_meter(amount: int) -> void:
 	if data.super_attack == null:
 		return
-	super_meter = clampi(super_meter + amount, 0, SUPER_MAX)
+	super_meter = clampi(super_meter + amount, 0, super_cap())
+
+
+## Größe der ganzen Super-Leiste (Segmente per Level-up).
+func super_cap() -> int:
+	return SUPER_MAX * maxi(data.super_segments, 1)
 
 
 ## Blockt diesen Angriff mit dem Schild? Nur von vorne, nur im Stehen/Laufen.
@@ -394,7 +406,7 @@ func _step_ground(world: World) -> void:
 		buffer_dodge = 0
 		_start_dodge(dx, dy)
 		return
-	if buffer_special > 0 and _try_special(dx):
+	if buffer_special > 0 and _try_special(dx, dy):
 		return
 	if buffer_attack > 0 and data.combo_start:
 		buffer_attack = 0
@@ -435,7 +447,7 @@ func _step_attack(world: World) -> void:
 		# Abbrechen in Super, Spezial oder Ausweichen, sonst nächste Combo-Stufe.
 		if buffer_super > 0 and _try_super(world, 0):
 			return
-		if buffer_special > 0 and _try_special(0):
+		if buffer_special > 0 and _try_special(0, InputBits.dir_y(input)):
 			return
 		if buffer_dodge > 0 and data.can_dodge:
 			buffer_dodge = 0
@@ -471,8 +483,10 @@ func _pick_next(current: AttackData) -> AttackData:
 	return current.next
 
 
-func _try_special(dx: int) -> bool:
+func _try_special(dx: int, dy: int = 0) -> bool:
 	var sp := data.special
+	if dy < 0 and data.special_up != null:
+		sp = data.special_up
 	if sp == null or energy < sp.energy_cost:
 		return false
 	buffer_special = 0
@@ -948,7 +962,11 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	var damage := a.damage
 	if attacker != self and attacker.buff_timer > 0:
 		damage = damage * BUFF_DAMAGE_PERCENT / 100
+	if fragile and damage > 0:
+		damage = damage * 3 if data.heavy else hp
+	var before := hp
 	hp = maxi(0, hp - damage)
+	damage_taken += before - hp
 	add_meter(damage / 2)
 	hitstop = a.hitstop
 	was_hit = true

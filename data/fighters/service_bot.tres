@@ -1,10 +1,12 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/bot_shield_bash.tres" id="1_s12en"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_yukqb"]
+[ext_resource type="Resource" path="res://data/attacks/bot_shield_bash.tres" id="1_fban3"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_h5gtf"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_2qn8o"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_6j5i0"]
 
 [resource]
-script = ExtResource("2_yukqb")
+script = ExtResource("4_6j5i0")
 display_name = "Kundenservice-Bot"
 max_hp = 70
 walk_speed_x = 1.0
@@ -14,7 +16,7 @@ body_width = 34
 body_height = 80
 body_depth = 6
 color = Color(0.6039216, 0.49803922, 0.7607843, 1)
-combo_start = ExtResource("1_s12en")
+combo_start = ExtResource("1_fban3")
 front_guard = true
 ai_strike_range = 44
 ai_turn_delay = 45

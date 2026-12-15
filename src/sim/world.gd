@@ -46,6 +46,10 @@ const SHIP_EDGE := 24 * FP
 
 enum LevelPhase { NONE, ADVANCE, FIGHT, CLEAR, COMPLETE }
 
+## Trinkgeld pro K.o. (Boss extra).
+const TIP_PER_KO := 2
+const TIP_BOSS := 50
+
 var tick_count: int = 0
 var rng: DetRng
 var tokens := AttackTokens.new()
@@ -82,6 +86,15 @@ var section_wave: int = 0
 var arms: Array[GrabArm] = []
 var level_complete: bool = false
 
+## Statistik je Spieler-Slot (bleibt, auch wenn der Spieler geht).
+var stats: Array[PlayerStats] = [null, null, null, null]
+## Lieferaufträge des Levels: erledigt ja/nein.
+var orders_done: Array[bool] = []
+## damage_taken je Slot beim Betreten des Abschnitts.
+var _section_damage: Array[int] = [0, 0, 0, 0]
+## Modifikator "Zerbrechliche Ware".
+var modifier_fragile: bool = false
+
 ## Ereignisse des letzten Ticks für die Darstellung (Treffer, Wackeln).
 ## Nicht Teil des Spielzustands.
 var events: Array[Dictionary] = []
@@ -104,7 +117,11 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 	var f := Fighter.new(_next_id, 0, data, px, py)
 	_next_id += 1
 	f.slot = slot
+	f.fragile = modifier_fragile
 	players[slot] = f
+	if stats[slot] == null:
+		stats[slot] = PlayerStats.new()
+	_section_damage[slot] = f.damage_taken
 	fighters.append(f)
 	tokens.set_player_count(player_count())
 	return f
@@ -113,6 +130,7 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 func spawn_enemy(data: FighterData, px: int, py: int) -> Fighter:
 	var f := Fighter.new(_next_id, 1, data, px, py)
 	_next_id += 1
+	f.fragile = modifier_fragile
 	f.facing = -1 if px > camera_x + VIEW_W / 2 else 1
 	fighters.append(f)
 	brains.append(EnemyBrain.new(f))
@@ -233,6 +251,7 @@ func _resolve_hits() -> void:
 func spawn_boss(px: int, py: int) -> Fighter:
 	var f := Fighter.new(_next_id, 1, boss_phases[0], px, py)
 	_next_id += 1
+	f.fragile = modifier_fragile
 	f.facing = -1
 	fighters.append(f)
 	var brain := BossBrain.new(f)
@@ -366,6 +385,9 @@ func _resolve_projectiles() -> void:
 
 
 func _apply_parry(defender: Fighter, attacker: Fighter) -> void:
+	if defender.team == 0 and defender.slot >= 0 and stats[defender.slot] != null:
+		stats[defender.slot].parries += 1
+		_check_orders()
 	defender.parry(attacker)
 	attacker.get_parried()
 	slowmo_timer = PARRY_SLOWMO
@@ -382,6 +404,14 @@ func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
 		a.add_meter(atk.damage)
 	a.combo_hits += 1
 	a.combo_timer = Fighter.COMBO_TIMEOUT
+	if a.team == 0 and a.slot >= 0 and t.team != 0:
+		var st := stats[a.slot]
+		st.style += mini(a.combo_hits, PlayerStats.STYLE_CAP)
+		st.max_combo = maxi(st.max_combo, a.combo_hits)
+		t.last_hit_by = a.slot
+		if t.hp == 0:
+			credit_ko(t)
+		_check_orders()
 	events.append({
 		"type": "hit",
 		"x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
@@ -606,6 +636,9 @@ func load_level(l: LevelData) -> void:
 	level = l
 	level_w = maxi(l.total_length() * FP, VIEW_W)
 	level_complete = false
+	orders_done.clear()
+	for o in l.orders:
+		orders_done.append(false)
 	_enter_section(0)
 
 
@@ -633,6 +666,9 @@ func arena_x() -> int:
 
 func _enter_section(i: int) -> void:
 	section_index = i
+	for slot in MAX_PLAYERS:
+		if players[slot] != null:
+			_section_damage[slot] = players[slot].damage_taken
 	section_wave = 0
 	level_phase = LevelPhase.ADVANCE
 	arms.clear()
@@ -659,6 +695,7 @@ func _update_level() -> void:
 				return
 			if section_wave >= s.waves.size():
 				arms.clear()
+				_check_no_damage_orders()
 				var ev := {"type": "section_clear", "index": section_index,
 					"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0}
 				if section_index == level.sections.size() - 1:
@@ -750,20 +787,105 @@ func _apply_conveyor(flying: Dictionary) -> void:
 		clamp_fighter(f)
 		if flying.has(f.id) and f.state == Fighter.State.KNOCKDOWN:
 			events.append({"type": "band_throw", "x": f.x, "y": f.y, "h": 0, "fighter": f.id, "by": flying[f.id]})
+			var thrower := fighter_by_id(flying[f.id])
+			if thrower != null and thrower.team == 0 and stats[thrower.slot] != null:
+				stats[thrower.slot].band_throws += 1
+				_check_orders()
 		# Liegende Gegner am linken Bildrand: ab in den Versand
 		if f.team != 0 and f.state in [Fighter.State.KNOCKDOWN, Fighter.State.DEAD] \
 				and f.x <= camera_x + SHIP_EDGE and not f.shipped:
 			f.ship()
 			events.append({"type": "shipped", "x": f.x, "y": f.y, "h": 0, "fighter": f.id})
+			if f.last_hit_by >= 0 and stats[f.last_hit_by] != null:
+				stats[f.last_hit_by].shipped += 1
+				credit_ko(f)
+
+
+# --- Statistik und Lieferaufträge ------------------------------------------
+
+## K.o. dem Spieler gutschreiben, der den Gegner zuletzt getroffen hat.
+func credit_ko(t: Fighter) -> void:
+	if t.ko_credited or t.last_hit_by < 0 or stats[t.last_hit_by] == null:
+		return
+	t.ko_credited = true
+	var st := stats[t.last_hit_by]
+	st.kos += 1
+	st.tips += TIP_BOSS if t == boss else TIP_PER_KO
+	events.append({"type": "ko", "x": t.x, "y": t.y, "h": t.data.body_height * FP, "slot": t.last_hit_by, "fighter": t.id})
+
+
+func _team_sum(field: String) -> int:
+	var n := 0
+	for st in stats:
+		if st != null:
+			n += st.get(field)
+	return n
+
+
+func _check_orders() -> void:
+	if level == null:
+		return
+	for i in level.orders.size():
+		if orders_done[i]:
+			continue
+		var o := level.orders[i]
+		var done := false
+		match o.kind:
+			"combo":
+				for st in stats:
+					if st != null and st.max_combo >= o.target:
+						done = true
+			"band_throws":
+				done = _team_sum("band_throws") >= o.target
+			"parries":
+				done = _team_sum("parries") >= o.target
+		if done:
+			_complete_order(i)
+
+
+func _check_no_damage_orders() -> void:
+	if level == null:
+		return
+	var clean := player_count() > 0
+	for slot in MAX_PLAYERS:
+		var p := players[slot]
+		if p != null and p.damage_taken > _section_damage[slot]:
+			clean = false
+	for i in level.orders.size():
+		if not orders_done[i] and level.orders[i].kind == "no_damage_section" and clean:
+			_complete_order(i)
+
+
+func _complete_order(i: int) -> void:
+	orders_done[i] = true
+	var o := level.orders[i]
+	for st in stats:
+		if st != null:
+			st.tips += o.tips
+	events.append({"type": "order_done", "index": i, "text": o.text,
+		"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
+
+
+func orders_completed() -> int:
+	var n := 0
+	for d in orders_done:
+		if d:
+			n += 1
+	return n
 
 
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
 func checksum() -> int:
 	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer,
 		boss.id if boss else 0, 1 if boss_defeated else 0, level_phase, section_index, section_wave,
-		1 if level_complete else 0])
+		1 if level_complete else 0, 1 if modifier_fragile else 0])
 	for a in arms:
 		a.checksum_into(acc)
+	for st in stats:
+		if st != null:
+			st.checksum_into(acc)
+	for d in orders_done:
+		acc.append(1 if d else 0)
 	for f in fighters:
 		f.checksum_into(acc)
 	for p in projectiles:

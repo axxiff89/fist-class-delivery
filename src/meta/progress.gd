@@ -1,0 +1,173 @@
+class_name Progress
+extends RefCounted
+## Spielfortschritt über Level hinweg: Erfahrung und Stufe pro Held,
+## Trinkgeld, gekaufte Kostüme und Modifikatoren. Wird als ConfigFile
+## gespeichert. Nichts davon ist Teil der deterministischen Simulation:
+## Vor dem Level wird daraus nur die FighterData des Helden gebaut.
+
+const DEFAULT_PATH := "user://progress.cfg"
+## Benötigte Erfahrung für Stufe 1, 2, 3, 4.
+const LEVEL_XP: Array[int] = [0, 100, 250, 450]
+## Erfahrung je erledigtem Lieferauftrag (für jeden Spieler).
+const ORDER_XP := 40
+const MODIFIERS := {
+	&"fragile": {"name": "Zerbrechliche Ware", "text": "Ein Treffer, alles kaputt. Auch du.", "price": 150},
+}
+
+var tips: int = 0
+## Held -> Erfahrung
+var hero_xp: Dictionary = {}
+## Held -> gekaufte Kostüm-IDs
+var owned_costumes: Dictionary = {}
+## Held -> gewähltes Kostüm ("" = Standard)
+var selected_costume: Dictionary = {}
+var owned_modifiers: Array[StringName] = []
+var active_modifiers: Array[StringName] = []
+
+
+static func hero_key(d: FighterData) -> String:
+	if d.resource_path != "":
+		return d.resource_path.get_file().get_basename()
+	return d.display_name
+
+
+static func level_for_xp(xp: int) -> int:
+	var lvl := 1
+	for i in LEVEL_XP.size():
+		if xp >= LEVEL_XP[i]:
+			lvl = i + 1
+	return lvl
+
+
+## Erfahrung bis zur nächsten Stufe (0 = Höchststufe).
+static func xp_to_next(xp: int) -> int:
+	var lvl := level_for_xp(xp)
+	if lvl >= LEVEL_XP.size():
+		return 0
+	return LEVEL_XP[lvl] - xp
+
+
+func xp_of(base: FighterData) -> int:
+	return hero_xp.get(hero_key(base), 0)
+
+
+func level_of(base: FighterData) -> int:
+	return level_for_xp(xp_of(base))
+
+
+## Held mit allen freigeschalteten Stufen und gewähltem Kostüm.
+func build_hero(base: FighterData) -> FighterData:
+	var d: FighterData = base.duplicate()
+	var lvl := level_of(base)
+	for lu in base.level_ups:
+		if lu.level > lvl:
+			continue
+		d.max_hp += lu.max_hp_bonus
+		if lu.special_up != null:
+			d.special_up = lu.special_up
+		if lu.super_segments > 0:
+			d.super_segments = lu.super_segments
+	var c := find_costume(base, selected_costume.get(hero_key(base), &""))
+	if c != null:
+		d.costume_color = c.color
+	return d
+
+
+func find_costume(base: FighterData, id: StringName) -> CostumeData:
+	for c in base.costumes:
+		if c.id == id:
+			return c
+	return null
+
+
+func owns_costume(base: FighterData, id: StringName) -> bool:
+	return id in owned_costumes.get(hero_key(base), [])
+
+
+func buy_costume(base: FighterData, id: StringName) -> bool:
+	var c := find_costume(base, id)
+	if c == null or owns_costume(base, id) or tips < c.price:
+		return false
+	tips -= c.price
+	var key := hero_key(base)
+	var list: Array = owned_costumes.get(key, [])
+	list.append(id)
+	owned_costumes[key] = list
+	return true
+
+
+func select_costume(base: FighterData, id: StringName) -> bool:
+	if id != &"" and not owns_costume(base, id):
+		return false
+	selected_costume[hero_key(base)] = id
+	return true
+
+
+func buy_modifier(id: StringName) -> bool:
+	if not MODIFIERS.has(id) or id in owned_modifiers or tips < MODIFIERS[id].price:
+		return false
+	tips -= MODIFIERS[id].price
+	owned_modifiers.append(id)
+	return true
+
+
+func set_modifier(id: StringName, on: bool) -> bool:
+	if on and not id in owned_modifiers:
+		return false
+	active_modifiers.erase(id)
+	if on:
+		active_modifiers.append(id)
+	return true
+
+
+## Ergebnis eines geschafften Levels verbuchen. heroes[slot] = Basis-Daten
+## des Helden in diesem Slot (null = kein Spieler).
+## Gibt je Spieler ein Dictionary für den Ergebnisbildschirm zurück.
+func award(world: World, heroes: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var order_xp := world.orders_completed() * ORDER_XP
+	for slot in World.MAX_PLAYERS:
+		var st := world.stats[slot]
+		var base: FighterData = heroes[slot] if slot < heroes.size() else null
+		if st == null or base == null:
+			continue
+		var key := hero_key(base)
+		var old_xp: int = hero_xp.get(key, 0)
+		var gained := st.xp() + order_xp
+		hero_xp[key] = old_xp + gained
+		tips += st.tips
+		var old_lvl := level_for_xp(old_xp)
+		var new_lvl := level_for_xp(old_xp + gained)
+		var unlocked: Array[String] = []
+		for lu in base.level_ups:
+			if lu.level > old_lvl and lu.level <= new_lvl:
+				unlocked.append(lu.text)
+		out.append({"slot": slot, "hero": base.display_name, "stats": st, "xp": gained,
+			"tips": st.tips, "old_level": old_lvl, "level": new_lvl, "unlocked": unlocked,
+			"total_xp": old_xp + gained})
+	return out
+
+
+func save(path: String = DEFAULT_PATH) -> Error:
+	var cfg := ConfigFile.new()
+	cfg.set_value("wallet", "tips", tips)
+	cfg.set_value("heroes", "xp", hero_xp)
+	cfg.set_value("costumes", "owned", owned_costumes)
+	cfg.set_value("costumes", "selected", selected_costume)
+	cfg.set_value("modifiers", "owned", owned_modifiers)
+	cfg.set_value("modifiers", "active", active_modifiers)
+	return cfg.save(path)
+
+
+static func load_from(path: String = DEFAULT_PATH) -> Progress:
+	var p := Progress.new()
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return p
+	p.tips = cfg.get_value("wallet", "tips", 0)
+	p.hero_xp = cfg.get_value("heroes", "xp", {})
+	p.owned_costumes = cfg.get_value("costumes", "owned", {})
+	p.selected_costume = cfg.get_value("costumes", "selected", {})
+	p.owned_modifiers.assign(cfg.get_value("modifiers", "owned", []))
+	p.active_modifiers.assign(cfg.get_value("modifiers", "active", []))
+	return p

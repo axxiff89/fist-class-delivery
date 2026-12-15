@@ -1,16 +1,18 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/seller_pitch.tres" id="1_e2edq"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_i3fis"]
+[ext_resource type="Resource" path="res://data/attacks/seller_pitch.tres" id="1_ns2ho"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_8a0ru"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_xmuc8"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_2o2vl"]
 
 [resource]
-script = ExtResource("2_i3fis")
+script = ExtResource("4_2o2vl")
 display_name = "Upselling-Verkäufer"
 max_hp = 35
 walk_speed_x = 1.7
 walk_speed_y = 1.1
 body_height = 80
 color = Color(0.24705882, 0.49803922, 0.7490196, 1)
-combo_start = ExtResource("1_e2edq")
+combo_start = ExtResource("1_ns2ho")
 ai_role = 1
 stay_on_screen = true

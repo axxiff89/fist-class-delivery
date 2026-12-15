@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/fritz_forklift_charge.tres" id="1_83j44"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_fx2oi"]
-[ext_resource type="Resource" path="res://data/attacks/fritz_pallet_throw.tres" id="3_dq5ml"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_forklift_charge.tres" id="1_dq5ml"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_7scto"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_aepgt"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_hbqfx"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_pallet_throw.tres" id="5_t8vy6"]
 
 [resource]
-script = ExtResource("2_fx2oi")
+script = ExtResource("4_hbqfx")
 display_name = "Fritz Gabelmann"
 max_hp = 300
 walk_speed_x = 1.6
@@ -14,8 +16,8 @@ body_width = 72
 body_height = 70
 body_depth = 10
 color = Color(0.8509804, 0.54901963, 0.16862746, 1)
-combo_start = ExtResource("1_83j44")
-special = ExtResource("3_dq5ml")
+combo_start = ExtResource("1_dq5ml")
+special = ExtResource("5_t8vy6")
 heavy = true
 look = &"forklift"
 front_guard = true

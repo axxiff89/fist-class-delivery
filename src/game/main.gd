@@ -20,6 +20,10 @@ const SEED := 20261215
 
 var world: World
 var router := InputRouter.new()
+var progress := Progress.load_from()
+## Basis-Held je Slot (für Fortschritt), null = frei.
+var heroes: Array = [null, null, null, null]
+var _results_shown := false
 var views: Dictionary = {}  # Fighter.id -> FighterView
 var projectile_views: Dictionary = {}  # Projectile.id -> ProjectileView
 var debug_draw := false
@@ -45,7 +49,10 @@ func _reset() -> void:
 	world.wave_enemy = PACKER
 	world.wave_extras.assign([BOT, DRONE, SELLER])
 	world.boss_phases.assign(FRITZ)
+	world.modifier_fragile = &"fragile" in progress.active_modifiers
 	world.load_level(LEVEL)
+	_results_shown = false
+	hud.results.clear()
 	for v in views.values():
 		v.queue_free()
 	views.clear()
@@ -56,7 +63,7 @@ func _reset() -> void:
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
 		if router.slot_device[slot] != InputRouter.NONE:
-			world.add_player(slot, HERO)
+			_join(slot)
 	hud.world = world
 	hud.router = router
 	arena.world = world
@@ -66,7 +73,7 @@ func _reset() -> void:
 
 func _physics_process(_delta: float) -> void:
 	for slot in router.poll_joins():
-		world.add_player(slot, HERO)
+		_join(slot)
 	if paused and not step_once:
 		_sync_views()
 		return
@@ -119,6 +126,15 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), "GESCHAFFT!", Color("7cc46a"), 20)
 		elif e.type == "level_complete":
 			hud.show_banner("VERTEILZENTRUM GESCHAFFT!")
+			_finish_level()
+		elif e.type == "order_done":
+			hud.show_banner("LIEFERAUFTRAG: %s" % e.text)
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 200),
+					"+%d TRINKGELD" % world.level.orders[e.index].tips, Color("ffd23f"), 14)
+		elif e.type == "ko":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 6), "+%d" % (
+					World.TIP_BOSS if e.fighter == (world.boss.id if world.boss else -1) else World.TIP_PER_KO),
+					Color("ffd23f"), 8)
 		elif e.type == "shipped":
 			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 40), "AB IN DEN VERSAND!", Color("ffd23f"), 12)
 			_shake = maxi(_shake, 4)
@@ -133,6 +149,22 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
 	effects.advance()
 	_sync_views()
+
+
+func _join(slot: int) -> void:
+	heroes[slot] = HERO
+	world.add_player(slot, progress.build_hero(HERO))
+	hud.levels[slot] = progress.level_of(HERO)
+
+
+## Level geschafft: Erfahrung und Trinkgeld verbuchen, Ergebnis zeigen.
+func _finish_level() -> void:
+	if _results_shown:
+		return
+	_results_shown = true
+	var res := progress.award(world, heroes)
+	progress.save()
+	hud.show_results(res, progress.tips)
 
 
 func _process(_delta: float) -> void:
