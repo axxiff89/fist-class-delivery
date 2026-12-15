@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="FighterData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/packer_punch.tres" id="1_ovgqu"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="2_ydgl3"]
+
+[resource]
+script = ExtResource("2_ydgl3")
+display_name = "Packer"
+max_hp = 40
+walk_speed_x = 1.4
+walk_speed_y = 0.8
+jump_velocity = 6.0
+gravity = 0.42
+body_width = 30
+body_height = 76
+color = Color(0.47843137, 0.56078434, 0.6509804, 1)
+combo_start = ExtResource("1_ovgqu")

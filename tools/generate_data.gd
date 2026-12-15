@@ -1,0 +1,116 @@
+extends SceneTree
+## Erzeugt die Start-Daten (Angriffe und Figuren) als .tres-Dateien.
+##
+## Nur einmal zum Anlegen gedacht. Danach sind die .tres-Dateien die Quelle
+## und werden im Godot-Inspector bearbeitet. Ein erneuter Lauf überschreibt
+## Änderungen! Aufruf:
+##   godot --headless --path . --script res://tools/generate_data.gd
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute("res://data/attacks")
+	DirAccess.make_dir_recursive_absolute("res://data/fighters")
+
+	# --- Platzhalter-Held: Grund-Combo mit Richtungs-Finisher ---------------
+	var fin_forward := _attack(&"hero_finisher_forward", 30, 12, [_hb(7, 10, 24, 30, 38, 22, 10)],
+		{"damage": 10, "hitstop": 8, "hitstun": 30, "knockback_x": 5.0, "knockback_h": 3.5,
+		"knockdown": true, "screen_shake": 3, "move_x": 2.0, "move_frames": 7})
+	var fin_up := _attack(&"hero_finisher_up", 28, 12, [_hb(5, 8, 16, 40, 30, 40, 10)],
+		{"damage": 8, "hitstop": 6, "hitstun": 30, "knockback_x": 0.5, "knockback_h": 8.0,
+		"knockdown": true, "screen_shake": 2, "move_x": 1.0, "move_frames": 5})
+	var fin_down := _attack(&"hero_finisher_down", 32, 14, [_hb(7, 10, 22, 6, 40, 30, 10)],
+		{"damage": 11, "hitstop": 8, "hitstun": 30, "knockback_x": 1.5, "knockback_h": -6.0,
+		"knockdown": true, "screen_shake": 4, "move_x": 1.0, "move_frames": 7})
+	var jab3 := _attack(&"hero_jab_3", 18, 8, [_hb(4, 6, 22, 40, 34, 20, 8)],
+		{"damage": 6, "hitstop": 4, "hitstun": 18, "knockback_x": 1.2, "move_x": 1.5, "move_frames": 4,
+		"next": fin_forward, "next_up": fin_up, "next_down": fin_down})
+	var jab2 := _attack(&"hero_jab_2", 14, 6, [_hb(3, 5, 20, 44, 30, 18, 8)],
+		{"damage": 4, "hitstop": 3, "hitstun": 16, "knockback_x": 0.8, "move_x": 1.0, "move_frames": 3,
+		"next": jab3})
+	var jab1 := _attack(&"hero_jab_1", 14, 6, [_hb(3, 5, 20, 46, 30, 18, 8)],
+		{"damage": 4, "hitstop": 3, "hitstun": 16, "knockback_x": 0.8, "move_x": 1.0, "move_frames": 3,
+		"next": jab2})
+	var jump_kick := _attack(&"hero_jump_kick", 26, 99, [_hb(4, 16, 18, 14, 30, 26, 10)],
+		{"damage": 6, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "knockback_h": 2.5,
+		"is_air": true})
+
+	# --- Packer: ein langsamer, gut lesbarer Schlag ---------------------------
+	var packer_punch := _attack(&"packer_punch", 40, 99, [_hb(16, 19, 24, 40, 32, 20, 8)],
+		{"damage": 8, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "move_x": 1.5,
+		"move_frames": 18})
+
+	var attacks := {
+		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
+		"hero_finisher_down": fin_down, "hero_jab_3": jab3, "hero_jab_2": jab2,
+		"hero_jab_1": jab1, "hero_jump_kick": jump_kick, "packer_punch": packer_punch,
+	}
+	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
+	# damit sie als externe Ressourcen referenziert werden.
+	for key in ["hero_finisher_forward", "hero_finisher_up", "hero_finisher_down",
+			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch"]:
+		_save(attacks[key], "res://data/attacks/%s.tres" % key)
+
+	var hero := FighterData.new()
+	hero.display_name = "Testfigur"
+	hero.max_hp = 100
+	hero.walk_speed_x = 2.0
+	hero.walk_speed_y = 1.25
+	hero.air_speed_x = 2.2
+	hero.jump_velocity = 7.0
+	hero.gravity = 0.42
+	hero.body_width = 26
+	hero.body_height = 84
+	hero.body_depth = 5
+	hero.color = Color("e8a33d")
+	hero.combo_start = jab1
+	hero.air_attack = jump_kick
+	_save(hero, "res://data/fighters/test_hero.tres")
+
+	var packer := FighterData.new()
+	packer.display_name = "Packer"
+	packer.max_hp = 40
+	packer.walk_speed_x = 1.4
+	packer.walk_speed_y = 0.8
+	packer.jump_velocity = 6.0
+	packer.gravity = 0.42
+	packer.body_width = 30
+	packer.body_height = 76
+	packer.body_depth = 5
+	packer.color = Color("7a8fa6")
+	packer.combo_start = packer_punch
+	_save(packer, "res://data/fighters/packer.tres")
+
+	print("Daten erzeugt.")
+	quit()
+
+
+func _hb(f0: int, f1: int, ox: int, oh: int, w: int, hgt: int, d: int) -> HitboxData:
+	var hb := HitboxData.new()
+	hb.frame_start = f0
+	hb.frame_end = f1
+	hb.offset_x = ox
+	hb.offset_h = oh
+	hb.width = w
+	hb.height = hgt
+	hb.depth = d
+	return hb
+
+
+func _attack(id: StringName, total: int, cancel: int, hitboxes: Array, props: Dictionary) -> AttackData:
+	var a := AttackData.new()
+	a.id = id
+	a.total_frames = total
+	a.cancel_start = cancel
+	var typed: Array[HitboxData] = []
+	for hb in hitboxes:
+		typed.append(hb)
+	a.hitboxes = typed
+	for k in props:
+		a.set(k, props[k])
+	return a
+
+
+func _save(res: Resource, path: String) -> void:
+	var err := ResourceSaver.save(res, path)
+	assert(err == OK, "Speichern fehlgeschlagen: %s" % path)
+	res.take_over_path(path)

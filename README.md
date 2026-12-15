@@ -1,3 +1,82 @@
 # Fist Class Delivery
 
-Beat'em up im Seniorenheim der Dimensionen (Godot 4.8).
+Beat'em up im **Seniorenheim der Dimensionen**: Die Bewohner von Haus Abendrot
+holen sich ihre Puddinglieferung vom Konzern ZACK! zurück. Godot 4.8, Pixel-Art
+in 640 × 360, lokaler Koop für 1 bis 4 Spieler.
+
+Aktueller Stand: **Kampf-Prototyp** mit Platzhaltergrafik.
+
+## Starten
+
+Projekt in Godot 4.8 öffnen und F5 drücken. Auf einem freien Gerät
+Angriff oder Sprung drücken, um als nächster Spieler beizutreten.
+
+| Aktion       | Tastatur              | Controller (Xbox-Namen) |
+|--------------|-----------------------|-------------------------|
+| Laufen       | WASD oder Pfeiltasten | Linker Stick, Steuerkreuz |
+| Angriff      | J                     | X                       |
+| Sprung       | K oder Leertaste      | A                       |
+| Ausweichen*  | L                     | B                       |
+| Spezial*     | I                     | Y                       |
+
+\* schon belegt, aber noch ohne Funktion.
+
+Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
+**vorwärts/neutral** schleudert weg, **oben** wirft hoch (Launcher),
+**unten** schmettert zu Boden. In der Luft gibt es einen Sprungtritt.
+
+Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
+**F3** ein Frame weiter, **F5** Neustart.
+
+## Tests
+
+```sh
+godot --headless --import --path .
+godot --headless --path . --script res://tests/run_tests.gd
+```
+
+Die Tests laufen auch automatisch bei jedem Pull Request (GitHub Actions).
+
+## Aufbau
+
+```
+src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
+  world.gd          Ein tick() = 1/60 s. Treffer, Kamera, Gegnerwellen, Prüfsumme
+  fighter.gd        Figur: Zustände, Bewegung (x, Tiefe y, Höhe h), Combo, Puffer
+  packer_brain.gd   Gegner-KI, drückt dieselben "Tasten" wie ein Spieler
+  attack_tokens.gd  Begrenzt gleichzeitige Angreifer (1 + Spielerzahl)
+  attack_data.gd, hitbox_data.gd, fighter_data.gd   Resources für den Inspector
+  input_bits.gd     Eingabe eines Ticks als Bitmaske
+  det_rng.gd        Deterministischer Zufall (xorshift32)
+src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD
+data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)
+tests/      Headless-Tests
+tools/      generate_data.gd hat die Start-Daten erzeugt (überschreibt sie!)
+```
+
+### Regeln der Simulation
+
+- **Festkomma:** Positionen und Geschwindigkeiten sind Ganzzahlen, 256 Subpixel
+  = 1 Pixel. Float-Werte aus Resources werden einmal gerundet. So rechnet jeder
+  Rechner exakt gleich; die Prüfsumme `World.checksum()` macht das testbar.
+- **Nur InputBits rein:** Die Simulation kennt keine Geräte. Gleicher Seed und
+  gleiche Eingaben ergeben denselben Verlauf (Grundlage für Replays und
+  Rollback-Netcode).
+- **Tiefenband:** Ein Treffer zählt nur, wenn sich Hitbox und Hurtbox in x und
+  Höhe überlappen und der Tiefenabstand höchstens `hitbox.depth +
+  body_depth` beträgt.
+- **Hitstop:** Angreifer und Ziel frieren `hitstop` Frames ein. Der
+  Eingabepuffer altert dabei nicht, gedrückte Tasten gehen also nicht verloren.
+- **Eingabepuffer:** Angriff und Sprung bleiben 8 Frames gespeichert. Die
+  nächste Combo-Stufe startet ab `cancel_start` des laufenden Angriffs.
+- **Luft-Combos:** Jeder Treffer in der Luft erhöht die Fallgeschwindigkeit
+  um 15 %, damit es keine Endlos-Combos gibt.
+
+### Neuen Angriff anlegen
+
+1. Im Dateisystem-Dock `data/attacks/` einen Angriff duplizieren.
+2. Frames, Hitboxen (Frame-Bereich, Position, Größe, Tiefe), Schaden, Hitstun,
+   Hitstop und Rückstoß im Inspector einstellen.
+3. Bei einem bestehenden Angriff unter *Combo* als `next`, `next_up`,
+   `next_down` oder `next_forward` eintragen, oder in einer FighterData als
+   `combo_start`/`air_attack`.

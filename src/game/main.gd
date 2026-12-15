@@ -1,0 +1,106 @@
+extends Node2D
+## Verbindet Simulation, Eingabe und Darstellung.
+##
+## Die Simulation läuft in _physics_process mit festen 60 Ticks pro Sekunde.
+## Alles hier ist Darstellung oder Geräte-Eingabe, nichts davon beeinflusst
+## das Ergebnis der Simulation außer den InputBits.
+
+const HERO: FighterData = preload("res://data/fighters/test_hero.tres")
+const PACKER: FighterData = preload("res://data/fighters/packer.tres")
+const SEED := 20261215
+
+var world: World
+var router := InputRouter.new()
+var views: Dictionary = {}  # Fighter.id -> FighterView
+var debug_draw := false
+var paused := false
+var step_once := false
+var _shake := 0
+var _shake_offset := Vector2.ZERO
+
+@onready var camera: Camera2D = $Camera2D
+@onready var actors: Node2D = $Actors
+@onready var effects: EffectsView = $Effects
+@onready var hud: HudView = $HUD/HudView
+
+
+func _ready() -> void:
+	_reset()
+
+
+func _reset() -> void:
+	world = World.new(SEED)
+	world.wave_enemy = PACKER
+	world.waves_enabled = true
+	for v in views.values():
+		v.queue_free()
+	views.clear()
+	# Bereits beigetretene Geräte behalten ihre Slots.
+	for slot in World.MAX_PLAYERS:
+		if router.slot_device[slot] != InputRouter.NONE:
+			world.add_player(slot, HERO)
+	hud.world = world
+	hud.router = router
+	_sync_views()
+
+
+func _physics_process(_delta: float) -> void:
+	for slot in router.poll_joins():
+		world.add_player(slot, HERO)
+	if paused and not step_once:
+		_sync_views()
+		return
+	step_once = false
+	world.tick(router.read_all())
+	for e in world.events:
+		if e.type == "hit":
+			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.strength)
+			_shake = maxi(_shake, e.shake * 3)
+	effects.advance()
+	_sync_views()
+
+
+func _process(_delta: float) -> void:
+	if _shake > 0:
+		_shake -= 1
+		var amp := 1 + _shake / 4
+		_shake_offset = Vector2(randi_range(-amp, amp), randi_range(-amp, amp))
+	else:
+		_shake_offset = Vector2.ZERO
+	camera.position = Vector2(world.camera_x / World.FP, 0) + _shake_offset
+
+
+func _sync_views() -> void:
+	var alive := {}
+	for f in world.fighters:
+		alive[f.id] = true
+		var v: FighterView = views.get(f.id)
+		if v == null:
+			v = FighterView.new()
+			v.fighter = f
+			actors.add_child(v)
+			views[f.id] = v
+		v.debug_draw = debug_draw
+		v.sync()
+	for id in views.keys():
+		if not alive.has(id):
+			views[id].queue_free()
+			views.erase(id)
+	hud.debug_draw = debug_draw
+	hud.paused = paused
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match key.physical_keycode:
+		KEY_F1:
+			debug_draw = not debug_draw
+		KEY_F2:
+			paused = not paused
+		KEY_F3:
+			paused = true
+			step_once = true
+		KEY_F5:
+			_reset()

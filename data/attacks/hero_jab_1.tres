@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_tuqsc"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jab_2.tres" id="2_fn75c"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_qomsi"]
+
+[sub_resource type="Resource" id="Resource_4q8co"]
+script = ExtResource("1_tuqsc")
+offset_h = 46
+width = 30
+
+[resource]
+script = ExtResource("3_qomsi")
+id = &"hero_jab_1"
+total_frames = 14
+hitboxes = Array[ExtResource("1_tuqsc")]([SubResource("Resource_4q8co")])
+damage = 4
+hitstop = 3
+knockback_x = 0.8
+move_x = 1.0
+move_frames = 3
+cancel_start = 6
+next = ExtResource("2_fn75c")

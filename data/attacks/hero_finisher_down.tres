@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_xxomo"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_b6q2i"]
+
+[sub_resource type="Resource" id="Resource_umil3"]
+script = ExtResource("1_xxomo")
+frame_start = 7
+frame_end = 10
+offset_x = 22
+offset_h = 6
+width = 40
+height = 30
+depth = 10
+
+[resource]
+script = ExtResource("2_b6q2i")
+id = &"hero_finisher_down"
+total_frames = 32
+hitboxes = Array[ExtResource("1_xxomo")]([SubResource("Resource_umil3")])
+damage = 11
+hitstun = 30
+hitstop = 8
+knockback_x = 1.5
+knockback_h = -6.0
+knockdown = true
+screen_shake = 4
+move_x = 1.0
+move_frames = 7
+cancel_start = 14
