@@ -1,13 +1,21 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_mfk8i"]
-[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_8pwgv"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="3_r8ubs"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jump_kick.tres" id="1_88uld"]
+[ext_resource type="Resource" path="res://data/attacks/hero_jab_1.tres" id="2_oychg"]
+[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="3_q7cri"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_oekxr"]
+[ext_resource type="Resource" path="res://data/attacks/hero_special_spin.tres" id="5_m0u3t"]
+[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="6_54m3j"]
 
 [resource]
-script = ExtResource("3_r8ubs")
+script = ExtResource("4_oekxr")
 display_name = "Testfigur"
 gravity = 0.42
 color = Color(0.9098039, 0.6392157, 0.23921569, 1)
-combo_start = ExtResource("2_8pwgv")
-air_attack = ExtResource("1_mfk8i")
+combo_start = ExtResource("2_oychg")
+air_attack = ExtResource("1_88uld")
+special = ExtResource("5_m0u3t")
+can_dodge = true
+can_grab = true
+grab_strike = ExtResource("3_q7cri")
+throw_attack = ExtResource("6_54m3j")

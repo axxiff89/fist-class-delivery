@@ -44,6 +44,10 @@ func _draw() -> void:
 	var color := _base_color()
 	if f.was_hit and f.hitstop > 0:
 		color = Color.WHITE
+	elif f.state == Fighter.State.DODGE and not f.is_hittable():
+		color.a = 0.55
+	elif f.invuln_timer > 0 and (f.invuln_timer / 2) % 2 == 0:
+		color = color.lightened(0.5)
 
 	var body: Rect2
 	match f.state:
@@ -51,22 +55,36 @@ func _draw() -> void:
 			body = Rect2(-bh / 2, -lift - bw * 2 / 3, bh, bw * 2 / 3)
 		Fighter.State.LAUNCHED:
 			body = Rect2(-bh * 2 / 5, -lift - bw - 10, bh * 4 / 5, bw)
-		Fighter.State.LAND, Fighter.State.GETUP:
+		Fighter.State.LAND, Fighter.State.GETUP, Fighter.State.RECOVER:
 			var squash := bh * 4 / 5
 			body = Rect2(-bw / 2 - 2, -lift - squash, bw + 4, squash)
+		Fighter.State.DODGE:
+			var low := bh * 3 / 4
+			body = Rect2(-bw / 2 - 3, -lift - low, bw + 6, low)
+		Fighter.State.GRABBED:
+			# Zappelt im Griff
+			var wiggle := 1 if (f.state_age / 4) % 2 == 0 else -1
+			body = Rect2(-bw / 2 + wiggle, -lift - bh + 6, bw, bh - 6)
 		_:
 			body = Rect2(-bw / 2, -lift - bh, bw, bh)
 
-	draw_rect(body.grow(1), OUTLINE)
+	if f.state == Fighter.State.DODGE:
+		# Nachbild hinter dem Dash
+		var trail := body
+		trail.position.x -= signf(f.vx) * 10
+		draw_rect(trail, Color(color, 0.25))
+	draw_rect(body.grow(1), Color(OUTLINE, color.a))
 	draw_rect(body, color)
 	_draw_head(body, f)
+	if f.state == Fighter.State.GRAB:
+		_draw_grab(body, f, color)
 
 	if f.is_attacking() and f.attack != null:
 		for hb in f.attack.hitboxes:
 			if hb.is_active(f.attack_frame):
 				var r := _local_rect(f.hitbox_rect(hb))
-				# "Faust" am vorderen Ende der Trefferzone
-				var fist_x := r.end.x - 10 if f.facing > 0 else r.position.x
+				# "Faust" am äußeren Ende der Trefferzone
+				var fist_x := r.end.x - 10 if r.get_center().x >= 0 else r.position.x
 				var fist := Rect2(fist_x, r.get_center().y - 4, 10, 8)
 				draw_rect(fist.grow(1), OUTLINE)
 				draw_rect(fist, color.lightened(0.4))
@@ -88,6 +106,19 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_grab(body: Rect2, f: Fighter, color: Color) -> void:
+	# Arme greifen nach vorne, nach einem Knie-Stoß kurz das Knie
+	var arm_x := body.end.x if f.facing > 0 else body.position.x - 12
+	var arm := Rect2(arm_x, body.position.y + 26, 12, 6)
+	draw_rect(arm.grow(1), OUTLINE)
+	draw_rect(arm, color.darkened(0.15))
+	if f.grab_strikes > 0 and f.state_age < 6:
+		var knee_x := body.end.x - 4 if f.facing > 0 else body.position.x - 6
+		var knee := Rect2(knee_x, body.position.y + body.size.y * 0.55, 10, 10)
+		draw_rect(knee.grow(1), OUTLINE)
+		draw_rect(knee, color.lightened(0.4))
 
 
 func _draw_head(body: Rect2, f: Fighter) -> void:

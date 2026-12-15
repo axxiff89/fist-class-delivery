@@ -16,14 +16,24 @@ Angriff oder Sprung drücken, um als nächster Spieler beizutreten.
 | Laufen       | WASD oder Pfeiltasten | Linker Stick, Steuerkreuz |
 | Angriff      | J                     | X                       |
 | Sprung       | K oder Leertaste      | A                       |
-| Ausweichen*  | L                     | B                       |
-| Spezial*     | I                     | Y                       |
-
-\* schon belegt, aber noch ohne Funktion.
+| Ausweichen   | L                     | B                       |
+| Spezial      | I                     | Y                       |
 
 Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
 **vorwärts/neutral** schleudert weg, **oben** wirft hoch (Launcher),
 **unten** schmettert zu Boden. In der Luft gibt es einen Sprungtritt.
+
+- **Ausweichen:** Dash in Stick-Richtung (ohne Richtung nach hinten), die
+  ersten 10 Frames unverwundbar. Geht auch aus dem Cancel-Fenster einer Combo.
+- **Parieren:** Wer in den ersten 6 Frames des Dashs getroffen würde, pariert:
+  kein Schaden, kurze Zeitlupe, der Angreifer taumelt lange (freier Konter).
+- **Spezial:** Rundumschlag nach vorne und hinten, kostet 34 Energie, zu
+  Beginn unverwundbar. Energie lädt sich langsam auf (blauer Balken, die
+  weiße Markierung zeigt die Kosten). Auch als Combo-Abbruch nutzbar.
+- **Greifen:** In einen Gegner hineinlaufen, der steht oder taumelt. Angriff =
+  Knie-Stoß (nach 3 Stößen automatisch Wurf), Angriff + vorwärts/rückwärts =
+  Wurf in diese Richtung. Geworfene Gegner treffen andere Gegner. Nach 2
+  Sekunden reißt sich der Gegner los.
 
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart.
@@ -69,6 +79,8 @@ tools/      generate_data.gd hat die Start-Daten erzeugt (überschreibt sie!)
   Eingabepuffer altert dabei nicht, gedrückte Tasten gehen also nicht verloren.
 - **Eingabepuffer:** Angriff und Sprung bleiben 8 Frames gespeichert. Die
   nächste Combo-Stufe startet ab `cancel_start` des laufenden Angriffs.
+- **Zeitlupe:** Nach einer Parade wird 36 Ticks lang nur jeder zweite Tick
+  simuliert. Eingaben werden trotzdem jeden Tick gepuffert.
 - **Luft-Combos:** Jeder Treffer in der Luft erhöht die Fallgeschwindigkeit
   um 15 %, damit es keine Endlos-Combos gibt.
 

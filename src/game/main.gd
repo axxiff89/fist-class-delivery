@@ -35,6 +35,7 @@ func _reset() -> void:
 	for v in views.values():
 		v.queue_free()
 	views.clear()
+	effects.clear()
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
 		if router.slot_device[slot] != InputRouter.NONE:
@@ -56,6 +57,9 @@ func _physics_process(_delta: float) -> void:
 		if e.type == "hit":
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.strength)
 			_shake = maxi(_shake, e.shake * 3)
+		elif e.type == "parry":
+			effects.add_parry(Vector2(e.x / World.FP, (e.y - e.h) / World.FP))
+			_shake = maxi(_shake, 6)
 	effects.advance()
 	_sync_views()
 

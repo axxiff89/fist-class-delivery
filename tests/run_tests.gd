@@ -35,6 +35,18 @@ func _init() -> void:
 		"test_tokens_scale_with_players",
 		"test_packer_attacks_player",
 		"test_enemy_dies_and_is_removed",
+		"test_dodge_moves_and_is_invulnerable",
+		"test_parry_staggers_attacker",
+		"test_dodge_in_invuln_window_evades_without_parry",
+		"test_dodge_too_early_gets_hit",
+		"test_special_costs_energy_and_hits_both_sides",
+		"test_special_needs_energy",
+		"test_energy_regenerates",
+		"test_grab_and_knee",
+		"test_throw_hits_other_enemy",
+		"test_back_throw",
+		"test_grab_breaks_free_after_timeout",
+		"test_grab_released_when_holder_is_hit",
 	]
 	for t in tests:
 		_current = t
@@ -399,3 +411,186 @@ func test_enemy_dies_and_is_removed() -> void:
 	_run(w, 200)
 	_check(not w.fighters.has(d), "Besiegter Gegner verschwindet nach dem Fallen")
 	_check(w.enemy_count() == 0, "Keine Gegner mehr übrig")
+
+
+# --- Ausweichen und Parieren ------------------------------------------------
+
+func test_dodge_moves_and_is_invulnerable() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var x0 := p.x
+	w.tick([InputBits.DODGE | InputBits.RIGHT, 0, 0, 0])
+	_check(p.state == Fighter.State.DODGE, "Ausweichen startet den Dash")
+	_check(not p.is_hittable(), "Zu Beginn des Dashs unverwundbar")
+	_run(w, 4)
+	_check(p.x - x0 >= 4 * World.fp(hero.dodge_speed), "Dash bewegt schnell nach vorne")
+	_run(w, hero.dodge_frames)
+	_check(p.state == Fighter.State.IDLE, "Dash endet")
+	_check(p.is_hittable(), "Danach wieder verwundbar")
+
+	var w2 := _world_with_hero()
+	var p2 := w2.players[0]
+	var x1 := p2.x
+	w2.tick([InputBits.DODGE, 0, 0, 0])
+	_run(w2, 3)
+	_check(p2.x < x1 and p2.facing == 1, "Ohne Richtung: Dash nach hinten, Blick bleibt vorne")
+
+
+## Packer-Puppe rechts vom Helden, die sofort zuschlägt. Der Held weicht im
+## Tick `dodge_tick` aus (Dash auf der Stelle, damit nur das Timing zählt).
+## Der Schlag trifft im Tick, in dem attack_frame die erste aktive Hitbox erreicht.
+func _dodge_against_punch(dodge_tick: int) -> Array:
+	var data: FighterData = hero.duplicate()
+	data.dodge_speed = 0.0
+	var w := World.new(3)
+	var p := w.add_player(0, data)
+	p.facing = 1
+	var d := _dummy(w, p.x + 40 * FP, p.y)
+	d.facing = -1
+	d.start_attack(packer.combo_start)
+	var parried := false
+	for t in range(1, 40):
+		w.tick([InputBits.DODGE if t == dodge_tick else 0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "parry":
+				parried = true
+	return [w, p, d, parried]
+
+
+func _punch_hit_tick() -> int:
+	return packer.combo_start.first_active_frame()
+
+
+func test_parry_staggers_attacker() -> void:
+	var r := _dodge_against_punch(_punch_hit_tick() - 2)
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_check(r[3], "Ausweichen 2 Frames vor dem Treffer löst eine Parade aus")
+	_check(p.hp == p.data.max_hp, "Parade: kein Schaden")
+	_check(d.state == Fighter.State.HITSTUN, "Angreifer taumelt")
+	_check(d.state_timer > 20, "Angreifer taumelt lange (Konterchance)")
+	_check(p.state == Fighter.State.IDLE and p.invuln_timer > 0, "Parierender ist sofort frei und kurz geschützt")
+	_check(w.slowmo_timer > 0, "Parade löst Zeitlupe aus")
+
+
+func test_dodge_in_invuln_window_evades_without_parry() -> void:
+	var r := _dodge_against_punch(_punch_hit_tick() - 6)
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_check(not r[3], "6 Frames vorher ist zu früh für die Parade")
+	_check(p.hp == p.data.max_hp, "Aber die Unverwundbarkeit schützt noch")
+	_check(d.state != Fighter.State.HITSTUN, "Angreifer taumelt nicht")
+
+
+func test_dodge_too_early_gets_hit() -> void:
+	var r := _dodge_against_punch(1)
+	var p: Fighter = r[1]
+	_check(not r[3], "Keine Parade")
+	_check(p.hp < p.data.max_hp, "Zu frühes Ausweichen schützt nicht")
+
+
+# --- Energie und Spezial ----------------------------------------------------
+
+func test_special_costs_energy_and_hits_both_sides() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var front := _place_in_front(w, p, 24)
+	var back := _dummy(w, p.x - 24 * FP, p.y)
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_check(p.attack == hero.special, "Spezial startet")
+	_check(p.energy == hero.max_energy - hero.special.energy_cost, "Spezial kostet Energie")
+	_check(not p.is_hittable(), "Spezial ist zu Beginn unverwundbar")
+	_run(w, 30)
+	_check(front.hp < front.data.max_hp and back.hp < back.data.max_hp, "Trifft vorne und hinten")
+
+
+func test_special_needs_energy() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.energy = hero.special.energy_cost - 1
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_check(p.state == Fighter.State.IDLE, "Ohne genug Energie passiert nichts")
+
+
+func test_energy_regenerates() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.energy = 0
+	_run(w, hero.energy_regen_ticks * 10)
+	_check(p.energy == 10, "Energie lädt sich auf (war %d)" % p.energy)
+
+
+# --- Greifen und Werfen -----------------------------------------------------
+
+func _grab_setup() -> Array:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := _place_in_front(w, p, 30)
+	w.tick([InputBits.RIGHT, 0, 0, 0])
+	return [w, p, d]
+
+
+func test_grab_and_knee() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_check(p.state == Fighter.State.GRAB, "Hineinlaufen packt den Gegner")
+	_check(d.state == Fighter.State.GRABBED, "Gegner ist gepackt")
+	_run(w, Fighter.GRAB_START_DELAY)
+	_press(w, InputBits.ATTACK)
+	_check(d.hp == d.data.max_hp - hero.grab_strike.damage, "Knie-Stoß macht Schaden")
+	_check(d.state == Fighter.State.GRABBED, "Gegner bleibt im Griff")
+	for i in Fighter.GRAB_MAX_STRIKES:
+		_run(w, hero.grab_strike.total_frames)
+		_press(w, InputBits.ATTACK)
+	_run(w, 8)
+	_check(d.state == Fighter.State.LAUNCHED or d.state == Fighter.State.KNOCKDOWN, "Nach %d Knie-Stößen folgt automatisch der Wurf" % Fighter.GRAB_MAX_STRIKES)
+
+
+func test_throw_hits_other_enemy() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	var other := _dummy(w, p.x + 100 * FP, p.y)
+	_run(w, Fighter.GRAB_START_DELAY)
+	_press(w, InputBits.ATTACK | InputBits.RIGHT)
+	_check(d.state == Fighter.State.LAUNCHED and d.thrown_attack != null, "Wurf nach vorne")
+	_check(d.hp == d.data.max_hp - hero.throw_attack.damage, "Wurf macht Schaden")
+	_run(w, 40)
+	_check(other.hp < other.data.max_hp, "Geworfener Gegner trifft einen anderen Gegner")
+	_check(d.x > p.x, "Fliegt in Wurfrichtung")
+
+
+func test_back_throw() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_run(w, Fighter.GRAB_START_DELAY)
+	_press(w, InputBits.ATTACK | InputBits.LEFT)
+	_check(d.state == Fighter.State.LAUNCHED and d.vx < 0, "Wurf nach hinten fliegt nach links")
+	_check(p.facing == -1, "Werfer dreht sich um")
+
+
+func test_grab_breaks_free_after_timeout() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	_run(w, Fighter.GRAB_HOLD_FRAMES + 2)
+	_check(d.state != Fighter.State.GRABBED, "Gegner reißt sich los")
+	_check(p.state != Fighter.State.GRAB, "Griff endet")
+
+
+func test_grab_released_when_holder_is_hit() -> void:
+	var r := _grab_setup()
+	var w: World = r[0]
+	var p: Fighter = r[1]
+	var d: Fighter = r[2]
+	var attacker := _dummy(w, p.x - 30 * FP, p.y)
+	p.take_hit(attacker, packer.combo_start)
+	_run(w, 10)
+	_check(d.state != Fighter.State.GRABBED, "Treffer auf den Halter befreit den Gegner")

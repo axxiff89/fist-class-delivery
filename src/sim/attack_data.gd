@@ -12,6 +12,10 @@ extends Resource
 @export var hitboxes: Array[HitboxData] = []
 ## Luftangriff: endet bei der Landung.
 @export var is_air: bool = false
+## Energiekosten (für Spezialangriffe).
+@export var energy_cost: int = 0
+## Die ersten n Frames ist der Angreifer unverwundbar.
+@export var invuln_frames: int = 0
 
 @export_group("Treffer")
 @export var damage: int = 5

@@ -34,6 +34,18 @@ func _init() -> void:
 		{"damage": 6, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "knockback_h": 2.5,
 		"is_air": true})
 
+	# Spezial: Rundumschlag nach vorne und hinten, kurz unverwundbar.
+	var special := _attack(&"hero_special_spin", 36, 99,
+		[_hb(6, 14, 22, 20, 40, 44, 12), _hb(6, 14, -22, 20, 40, 44, 12)],
+		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 5.0,
+		"knockdown": true, "screen_shake": 3, "energy_cost": 34, "invuln_frames": 14})
+	# Griff: Knie-Stoß und Wurf. Ohne Hitboxen, werden direkt angewendet.
+	var grab_strike := _attack(&"hero_grab_knee", 14, 99, [],
+		{"damage": 4, "hitstop": 4, "hitstun": 0, "knockback_x": 0.0})
+	var throw := _attack(&"hero_throw", 20, 99, [],
+		{"damage": 10, "hitstop": 6, "hitstun": 30, "knockback_x": 5.5, "knockback_h": 4.5,
+		"knockdown": true, "screen_shake": 3})
+
 	# --- Packer: ein langsamer, gut lesbarer Schlag ---------------------------
 	var packer_punch := _attack(&"packer_punch", 40, 99, [_hb(16, 19, 24, 40, 32, 20, 8)],
 		{"damage": 8, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "move_x": 1.5,
@@ -43,11 +55,13 @@ func _init() -> void:
 		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
 		"hero_finisher_down": fin_down, "hero_jab_3": jab3, "hero_jab_2": jab2,
 		"hero_jab_1": jab1, "hero_jump_kick": jump_kick, "packer_punch": packer_punch,
+		"hero_special_spin": special, "hero_grab_knee": grab_strike, "hero_throw": throw,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
 	for key in ["hero_finisher_forward", "hero_finisher_up", "hero_finisher_down",
-			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch"]:
+			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch",
+			"hero_special_spin", "hero_grab_knee", "hero_throw"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -64,6 +78,11 @@ func _init() -> void:
 	hero.color = Color("e8a33d")
 	hero.combo_start = jab1
 	hero.air_attack = jump_kick
+	hero.special = special
+	hero.can_dodge = true
+	hero.can_grab = true
+	hero.grab_strike = grab_strike
+	hero.throw_attack = throw
 	_save(hero, "res://data/fighters/test_hero.tres")
 
 	var packer := FighterData.new()

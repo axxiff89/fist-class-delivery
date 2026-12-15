@@ -24,6 +24,13 @@ const DEAD_REMOVE_FRAMES := 50
 const SEPARATION_X := 22 * FP
 const SEPARATION_Y := 8 * FP
 const WAVE_DELAY := 90
+## Zeitlupe nach einer Parade: so viele Ticks, davon wird nur jeder zweite simuliert.
+const PARRY_SLOWMO := 36
+## Zusätzliche Tiefen-Toleranz (px), wenn ein geworfener Gegner andere trifft.
+const THROWN_DEPTH_BONUS := 6
+## Greifen: maximaler Spalt (px) zwischen den Körpern und Tiefenabstand.
+const GRAB_GAP := 4
+const GRAB_DEPTH := 6
 
 var tick_count: int = 0
 var rng: DetRng
@@ -33,6 +40,8 @@ var players: Array[Fighter] = [null, null, null, null]
 var brains: Array[PackerBrain] = []
 ## Linker Bildrand in Subpixeln.
 var camera_x: int = 0
+## Restdauer der Zeitlupe (Ticks).
+var slowmo_timer: int = 0
 
 ## Gegnerwellen (für das Test-Level).
 var wave_enemy: FighterData
@@ -103,9 +112,19 @@ func tick(inputs: Array) -> void:
 	for b in brains:
 		b.fighter.input = b.think(self)
 	for f in fighters:
-		f.step(self)
-	_separate_enemies()
-	_resolve_hits()
+		f.latch_input()
+	# In der Zeitlupe wird nur jeder zweite Tick simuliert. Eingaben werden
+	# trotzdem jeden Tick gepuffert.
+	var skip := false
+	if slowmo_timer > 0:
+		slowmo_timer -= 1
+		skip = slowmo_timer % 2 == 1
+	if not skip:
+		for f in fighters:
+			f.step(self)
+		_separate_enemies()
+		_resolve_hits()
+		_resolve_thrown()
 	_update_camera()
 	_cleanup()
 	if waves_enabled:
@@ -124,31 +143,93 @@ func _resolve_hits() -> void:
 				continue
 			var r := a.hitbox_rect(hb)
 			for t in fighters:
-				if t.team == a.team or not t.is_hittable() or a.hit_ids.has(t.id):
+				if t.team == a.team or a.hit_ids.has(t.id):
+					continue
+				var parry := t.is_parrying()
+				if not parry and not t.is_hittable():
 					continue
 				if absi(t.y - a.y) > (hb.depth + t.data.body_depth) * FP:
 					continue
 				var hurt := t.hurtbox()
 				if r[0] < hurt[1] and hurt[0] < r[1] and r[2] < hurt[3] and hurt[2] < r[3]:
 					a.hit_ids.append(t.id)
-					hits.append([a, t, a.attack])
+					hits.append([a, t, a.attack, parry])
 	for hit in hits:
 		var a: Fighter = hit[0]
 		var t: Fighter = hit[1]
 		var atk: AttackData = hit[2]
+		if hit[3]:
+			if not a.is_attacking() or a.attack != atk:
+				continue  # Angriff wurde im selben Tick schon abgebrochen
+			_apply_parry(t, a)
+			continue
 		if not t.is_hittable():
 			continue
 		t.take_hit(a, atk)
 		a.hitstop = maxi(a.hitstop, atk.hitstop)
-		a.combo_hits += 1
-		a.combo_timer = Fighter.COMBO_TIMEOUT
-		events.append({
-			"type": "hit",
-			"x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
-			"strength": atk.hitstop,
-			"shake": atk.screen_shake,
-			"attacker": a.id, "target": t.id,
-		})
+		register_hit(a, t, atk)
+
+
+func _apply_parry(defender: Fighter, attacker: Fighter) -> void:
+	defender.parry(attacker)
+	attacker.get_parried()
+	slowmo_timer = PARRY_SLOWMO
+	events.append({
+		"type": "parry",
+		"x": defender.x, "y": defender.y, "h": defender.h + defender.data.body_height * FP * 2 / 3,
+		"defender": defender.id, "attacker": attacker.id,
+	})
+
+
+## Zählt einen Treffer für Combo-Zähler und Darstellung.
+func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
+	a.combo_hits += 1
+	a.combo_timer = Fighter.COMBO_TIMEOUT
+	events.append({
+		"type": "hit",
+		"x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
+		"strength": atk.hitstop,
+		"shake": atk.screen_shake,
+		"attacker": a.id, "target": t.id,
+	})
+
+
+## Geworfene Figuren treffen beim Fliegen ihre eigenen Teamkollegen.
+func _resolve_thrown() -> void:
+	for f in fighters:
+		if f.thrown_attack == null:
+			continue
+		if f.state != Fighter.State.LAUNCHED:
+			f.thrown_attack = null
+			f.thrown_by = null
+			continue
+		var body := f.hurtbox()
+		var dir := signi(f.vx)
+		for t in fighters:
+			if t == f or t.team != f.team or not t.is_hittable() or f.hit_ids.has(t.id):
+				continue
+			if absi(t.y - f.y) > (f.data.body_depth + t.data.body_depth + THROWN_DEPTH_BONUS) * FP:
+				continue
+			var hurt := t.hurtbox()
+			if body[0] < hurt[1] and hurt[0] < body[1] and body[2] < hurt[3] and hurt[2] < body[3]:
+				f.hit_ids.append(t.id)
+				t.take_hit(f, f.thrown_attack, dir if dir != 0 else -f.facing)
+				if f.thrown_by != null:
+					register_hit(f.thrown_by, t, f.thrown_attack)
+
+
+## Sucht einen Gegner direkt vor `f` (in Laufrichtung dir), der gepackt werden kann.
+func find_grab_target(f: Fighter, dir: int) -> Fighter:
+	for t in fighters:
+		if t.team == f.team or not t.is_grabbable():
+			continue
+		if absi(t.y - f.y) > GRAB_DEPTH * FP:
+			continue
+		var gap := (t.x - f.x) * dir - (f.data.body_width + t.data.body_width) * FP / 2
+		var reach := (t.x - f.x) * dir
+		if reach > 0 and gap <= GRAB_GAP * FP:
+			return t
+	return null
 
 
 ## Schiebt Gegner, die sich überlappen, sanft auseinander, damit sie nicht
@@ -238,7 +319,7 @@ func _update_waves() -> void:
 
 ## Prüfsumme über den kompletten Spielzustand (für Determinismus-Tests).
 func checksum() -> int:
-	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer])
+	var acc := PackedInt64Array([tick_count, rng.state, camera_x, wave_number, wave_timer, slowmo_timer])
 	for f in fighters:
 		f.checksum_into(acc)
 	for b in brains:

@@ -25,6 +25,32 @@ extends Resource
 @export_group("Angriffe")
 @export var combo_start: AttackData
 @export var air_attack: AttackData
+## Spezialangriff (kostet Energie).
+@export var special: AttackData
+
+@export_group("Energie")
+@export var max_energy: int = 100
+## Alle n Ticks +1 Energie.
+@export var energy_regen_ticks: int = 5
+
+@export_group("Ausweichen")
+## Kann ausweichen und parieren.
+@export var can_dodge: bool = false
+@export var dodge_speed: float = 4.0
+## Gesamtdauer des Dashs.
+@export var dodge_frames: int = 20
+## So viele Frames ab Start unverwundbar.
+@export var dodge_invuln_frames: int = 10
+## Trifft ein Angriff in den ersten n Frames des Dashs, wird pariert.
+@export var parry_window: int = 6
+
+@export_group("Greifen")
+## Packt Gegner, in die man hineinläuft.
+@export var can_grab: bool = false
+## Knie-Stoß im Griff (Angriff ohne Richtung).
+@export var grab_strike: AttackData
+## Wurf (Angriff + Richtung). Der geworfene Gegner trifft andere Gegner.
+@export var throw_attack: AttackData
 
 @export_group("Zu Boden")
 @export var knockdown_frames: int = 36
