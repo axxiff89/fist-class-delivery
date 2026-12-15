@@ -132,7 +132,7 @@ func _draw_dock(x0: int, a: int, b: int, floor_y: int) -> void:
 	_draw_hazard_stripes(a, floor_y - 8, b - a, 8)
 	if x0 >= a - 300 and x0 + 60 < b:
 		draw_rect(Rect2(x0 + 6, 26, 150, 20), SIGN)
-		draw_string(font, Vector2(x0 + 12, 41), "WARENEINGANG", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		draw_string(font, Vector2(x0 + 12, 41), tr("WARENEINGANG"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
 ## Sortieranlage: Rutschen und Schienen unter der Decke.
@@ -179,7 +179,7 @@ func _draw_elevator(x0: int, length: int, a: int, w: int, floor_y: int) -> void:
 	var mid := x0 + length / 2
 	var floor_no := 1 + (world.section_wave if world.level != null else 0)
 	draw_rect(Rect2(mid - 40, 30, 80, 26), Color("111018"))
-	draw_string(font, Vector2(mid - 36, 49), "ETAGE %d ▲" % floor_no, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ff8844"))
+	draw_string(font, Vector2(mid - 36, 49), tr("ETAGE %d ▲") % floor_no, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ff8844"))
 	# Seil und Gegengewicht
 	draw_rect(Rect2(x0 + 30, 0, 3, floor_y), Color("8c8c8c"))
 	draw_rect(Rect2(x0 + length - 33, 0, 3, floor_y), Color("8c8c8c"))

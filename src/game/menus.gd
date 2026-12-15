@@ -1,0 +1,272 @@
+class_name Menus
+extends CanvasLayer
+## Titel, Heldenauswahl, Laden, Optionen, Pause und Knöpfe unter dem
+## Ergebnis. Bedienung mit Tastatur (Pfeile, Enter, Esc) oder Controller
+## (Steuerkreuz, A, B) über Godots ui_*-Aktionen.
+##
+## Gibt nur Aktionen nach außen (Signal action), den Spielablauf steuert main.gd.
+
+signal action(name: String)
+
+const YELLOW := Color("ffd23f")
+const PANEL := Color(0.05, 0.03, 0.1, 0.88)
+## So lange zählt die Heldenauswahl herunter, wenn alle bereit sind.
+const LOBBY_COUNTDOWN := 45
+
+var progress: Progress
+var hero: FighterData
+## Heldenauswahl je Slot: {"costume": int, "ready": bool, "prev": int} oder null.
+var lobby_slots: Array = [null, null, null, null]
+var lobby_countdown: int = -1
+
+var _root: Control
+var _lobby_view: LobbyView
+
+
+func _ready() -> void:
+	layer = 10
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.theme = _make_theme()
+	add_child(_root)
+
+
+func clear() -> void:
+	for c in _root.get_children():
+		c.queue_free()
+	_lobby_view = null
+
+
+# --- Bildschirme ---------------------------------------------------------------
+
+func show_title() -> void:
+	clear()
+	_dim(0.55)
+	_label("FIST CLASS DELIVERY", Vector2(0, 46), 640, 34, YELLOW)
+	_label(tr("Haus Abendrot liefert zurück."), Vector2(0, 92), 640, 12, Color.WHITE)
+	_label(tr("Trinkgeld: %d") % progress.tips, Vector2(0, 340), 632, 10, YELLOW, HORIZONTAL_ALIGNMENT_RIGHT)
+	_buttons(Vector2(240, 140), [
+		[tr("Spielen"), "play"], [tr("Laden"), "shop"], [tr("Optionen"), "options"], [tr("Beenden"), "quit"],
+	])
+
+
+func show_shop() -> void:
+	clear()
+	_dim(0.75)
+	_label(tr("LADEN"), Vector2(0, 30), 640, 22, YELLOW)
+	_label(tr("Trinkgeld: %d") % progress.tips, Vector2(0, 60), 640, 12, YELLOW)
+	var entries: Array = []
+	for c in hero.costumes:
+		var state: String
+		if not progress.owns_costume(hero, c.id):
+			state = tr("%d Trinkgeld") % c.price
+		elif progress.selected_costume.get(Progress.hero_key(hero), &"") == c.id:
+			state = tr("angezogen")
+		else:
+			state = tr("gekauft")
+		entries.append(["%s: %s (%s)" % [tr(hero.display_name), tr(c.display_name), state], "costume:%s" % c.id])
+	for id in Progress.MODIFIERS:
+		var m: Dictionary = Progress.MODIFIERS[id]
+		var state: String
+		if not id in progress.owned_modifiers:
+			state = tr("%d Trinkgeld") % m.price
+		else:
+			state = tr("an") if id in progress.active_modifiers else tr("aus")
+		entries.append(["%s (%s)" % [tr(m.name), state], "modifier:%s" % id])
+	entries.append([tr("Zurück"), "back"])
+	_buttons(Vector2(150, 90), entries, 340)
+	var hint := tr("Kaufen, anziehen oder ein- und ausschalten: Enter / A")
+	_label(hint, Vector2(0, 300), 640, 9, Color(1, 1, 1, 0.6))
+	for id in Progress.MODIFIERS:
+		_label(tr(Progress.MODIFIERS[id].text), Vector2(0, 314), 640, 9, Color(1, 1, 1, 0.6))
+
+
+func show_options() -> void:
+	clear()
+	_dim(0.75)
+	_label(tr("OPTIONEN"), Vector2(0, 40), 640, 22, YELLOW)
+	var lang := "Deutsch" if TranslationServer.get_locale().begins_with("de") else "English"
+	_buttons(Vector2(200, 100), [
+		[tr("Sprache: %s") % lang, "language"],
+		[tr("Vollbild: %s") % (tr("an") if progress.fullscreen else tr("aus")), "fullscreen"],
+		[tr("Zurück"), "back"],
+	], 240)
+
+
+func show_pause() -> void:
+	clear()
+	_dim(0.6)
+	_label(tr("PAUSE"), Vector2(0, 80), 640, 26, Color.WHITE)
+	_buttons(Vector2(240, 130), [
+		[tr("Weiter"), "resume"], [tr("Neu starten"), "restart"], [tr("Zum Titel"), "to_title"],
+	])
+
+
+func show_results_buttons() -> void:
+	clear()
+	var row := HBoxContainer.new()
+	row.position = Vector2(170, 316)
+	row.size = Vector2(300, 28)
+	row.add_theme_constant_override("separation", 12)
+	_root.add_child(row)
+	var first: Button = null
+	for e in [[tr("Nochmal"), "restart"], [tr("Zum Titel"), "to_title"]]:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size = Vector2(144, 26)
+		row.add_child(b)
+		if first == null:
+			first = b
+	first.call_deferred("grab_focus")
+
+
+func show_lobby() -> void:
+	clear()
+	lobby_slots = [null, null, null, null]
+	lobby_countdown = -1
+	_dim(0.7)
+	_label(tr("WER LIEFERT HEUTE?"), Vector2(0, 22), 640, 20, YELLOW)
+	_lobby_view = LobbyView.new()
+	_lobby_view.menus = self
+	_lobby_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_lobby_view)
+
+
+func hide_all() -> void:
+	clear()
+
+
+# --- Heldenauswahl ----------------------------------------------------------------
+
+## Kostüm-Auswahl eines Slots: "" (Standard) und alle gekauften Kostüme.
+func costume_options() -> Array[StringName]:
+	var out: Array[StringName] = [&""]
+	for c in hero.costumes:
+		if progress.owns_costume(hero, c.id):
+			out.append(c.id)
+	return out
+
+
+func lobby_costume(slot: int) -> StringName:
+	var s = lobby_slots[slot]
+	if s == null:
+		return &""
+	var opts := costume_options()
+	return opts[clampi(s.costume, 0, opts.size() - 1)]
+
+
+## Ein Tick der Heldenauswahl: Beitreten, Kostüm wählen, bereit melden.
+## Gibt true zurück, wenn das Spiel starten soll.
+func lobby_tick(router: InputRouter) -> bool:
+	for slot in router.poll_joins():
+		var opts := costume_options()
+		var current: StringName = progress.selected_costume.get(Progress.hero_key(hero), &"")
+		lobby_slots[slot] = {"costume": maxi(opts.find(current), 0), "ready": false, "prev": 0xFFFF}
+	var joined := 0
+	var ready := 0
+	for slot in World.MAX_PLAYERS:
+		var s = lobby_slots[slot]
+		if s == null:
+			continue
+		var bits := router.read_device(router.slot_device[slot])
+		var pressed: int = bits & ~s.prev
+		s.prev = bits
+		var n := costume_options().size()
+		if not s.ready and pressed & InputBits.LEFT:
+			s.costume = (s.costume + n - 1) % n
+		if not s.ready and pressed & InputBits.RIGHT:
+			s.costume = (s.costume + 1) % n
+		if pressed & (InputBits.ATTACK | InputBits.JUMP):
+			s.ready = true
+		if pressed & InputBits.DODGE:
+			if s.ready:
+				s.ready = false
+			else:
+				lobby_slots[slot] = null
+				router.slot_device[slot] = InputRouter.NONE
+				continue
+		joined += 1
+		if s.ready:
+			ready += 1
+	if joined > 0 and ready == joined:
+		if lobby_countdown < 0:
+			lobby_countdown = LOBBY_COUNTDOWN
+		lobby_countdown -= 1
+		if lobby_countdown <= 0:
+			return true
+	else:
+		lobby_countdown = -1
+	if _lobby_view != null:
+		_lobby_view.queue_redraw()
+	return false
+
+
+# --- Bausteine ----------------------------------------------------------------------
+
+func _dim(alpha: float) -> void:
+	var r := ColorRect.new()
+	r.color = Color(0.04, 0.02, 0.08, alpha)
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(r)
+
+
+func _label(text: String, pos: Vector2, width: int, size: int, color: Color,
+		align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = Vector2(width, size + 8)
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	_root.add_child(l)
+	return l
+
+
+func _button(text: String, act: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_ALL
+	b.pressed.connect(func(): action.emit(act))
+	return b
+
+
+## Senkrechte Knopfliste, der erste bekommt den Fokus.
+func _buttons(pos: Vector2, entries: Array, width: int = 160) -> void:
+	var box := VBoxContainer.new()
+	box.position = pos
+	box.size = Vector2(width, 0)
+	box.add_theme_constant_override("separation", 6)
+	_root.add_child(box)
+	var first: Button = null
+	for e in entries:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size = Vector2(width, 24)
+		box.add_child(b)
+		if first == null:
+			first = b
+	if first != null:
+		first.call_deferred("grab_focus")
+
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 12
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("2b2140")
+	normal.border_color = Color("4a4358")
+	normal.set_border_width_all(1)
+	normal.set_content_margin_all(4)
+	var focus := normal.duplicate()
+	focus.bg_color = Color("4a3a6a")
+	focus.border_color = YELLOW
+	focus.set_border_width_all(2)
+	var hover := focus.duplicate()
+	t.set_stylebox("normal", "Button", normal)
+	t.set_stylebox("hover", "Button", hover)
+	t.set_stylebox("pressed", "Button", focus)
+	t.set_stylebox("focus", "Button", focus)
+	t.set_color("font_color", "Button", Color.WHITE)
+	t.set_color("font_focus_color", "Button", YELLOW)
+	t.set_color("font_hover_color", "Button", YELLOW)
+	return t

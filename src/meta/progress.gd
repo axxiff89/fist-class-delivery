@@ -23,6 +23,9 @@ var owned_costumes: Dictionary = {}
 var selected_costume: Dictionary = {}
 var owned_modifiers: Array[StringName] = []
 var active_modifiers: Array[StringName] = []
+## Einstellungen: Sprache ("" = Systemsprache) und Vollbild.
+var language: String = ""
+var fullscreen: bool = false
 
 
 static func hero_key(d: FighterData) -> String:
@@ -55,8 +58,9 @@ func level_of(base: FighterData) -> int:
 	return level_for_xp(xp_of(base))
 
 
-## Held mit allen freigeschalteten Stufen und gewähltem Kostüm.
-func build_hero(base: FighterData) -> FighterData:
+## Held mit allen freigeschalteten Stufen und Kostüm (Standard: das gewählte,
+## &"" = ohne Kostüm, sonst ein gekauftes).
+func build_hero(base: FighterData, costume: StringName = &"?") -> FighterData:
 	var d: FighterData = base.duplicate()
 	var lvl := level_of(base)
 	for lu in base.level_ups:
@@ -67,7 +71,9 @@ func build_hero(base: FighterData) -> FighterData:
 			d.special_up = lu.special_up
 		if lu.super_segments > 0:
 			d.super_segments = lu.super_segments
-	var c := find_costume(base, selected_costume.get(hero_key(base), &""))
+	if costume == &"?":
+		costume = selected_costume.get(hero_key(base), &"")
+	var c := find_costume(base, costume) if owns_costume(base, costume) else null
 	if c != null:
 		d.costume_color = c.color
 	return d
@@ -156,6 +162,8 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("costumes", "selected", selected_costume)
 	cfg.set_value("modifiers", "owned", owned_modifiers)
 	cfg.set_value("modifiers", "active", active_modifiers)
+	cfg.set_value("settings", "language", language)
+	cfg.set_value("settings", "fullscreen", fullscreen)
 	return cfg.save(path)
 
 
@@ -170,4 +178,6 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.selected_costume = cfg.get_value("costumes", "selected", {})
 	p.owned_modifiers.assign(cfg.get_value("modifiers", "owned", []))
 	p.active_modifiers.assign(cfg.get_value("modifiers", "active", []))
+	p.language = cfg.get_value("settings", "language", "")
+	p.fullscreen = cfg.get_value("settings", "fullscreen", false)
 	return p

@@ -24,6 +24,11 @@ var progress := Progress.load_from()
 ## Basis-Held je Slot (für Fortschritt), null = frei.
 var heroes: Array = [null, null, null, null]
 var _results_shown := false
+enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS }
+var screen: Screen = Screen.TITLE
+var menus: Menus
+## Kostüm je Slot aus der Heldenauswahl (&"?" = das im Laden gewählte).
+var slot_costume: Array[StringName] = [&"?", &"?", &"?", &"?"]
 var views: Dictionary = {}  # Fighter.id -> FighterView
 var projectile_views: Dictionary = {}  # Projectile.id -> ProjectileView
 var debug_draw := false
@@ -41,7 +46,14 @@ var _shake_offset := Vector2.ZERO
 
 
 func _ready() -> void:
-	_reset()
+	I18n.setup(progress.language)
+	_apply_fullscreen()
+	menus = Menus.new()
+	menus.progress = progress
+	menus.hero = HERO
+	add_child(menus)
+	menus.action.connect(_on_menu)
+	_go_title()
 
 
 func _reset() -> void:
@@ -72,8 +84,20 @@ func _reset() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	for slot in router.poll_joins():
-		_join(slot)
+	hud.visible = screen in [Screen.PLAYING, Screen.PAUSED, Screen.RESULTS]
+	match screen:
+		Screen.LOBBY:
+			if menus.lobby_tick(router):
+				_start_game()
+			_sync_views()
+			return
+		Screen.TITLE, Screen.SHOP, Screen.OPTIONS, Screen.PAUSED:
+			_sync_views()
+			return
+		Screen.PLAYING:
+			# Mitten im Level beitreten (Koop)
+			for slot in router.poll_joins():
+				_join(slot)
 	if paused and not step_once:
 		_sync_views()
 		return
@@ -87,73 +111,73 @@ func _physics_process(_delta: float) -> void:
 			effects.add_parry(Vector2(e.x / World.FP, (e.y - e.h) / World.FP))
 			_shake = maxi(_shake, 6)
 		elif e.type == "super":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "EXPRESSLIEFERUNG!", Color("ffd23f"), 16)
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("EXPRESSLIEFERUNG!"), Color("ffd23f"), 16)
 			hud.flash = 6
 			_shake = maxi(_shake, 8)
 		elif e.type == "high_five":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "HIGH FIVE!", Color("7cc46a"))
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("HIGH FIVE!"), Color("7cc46a"))
 		elif e.type == "revive":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "WIEDER DA!", Color("7cc46a"))
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("WIEDER DA!"), Color("7cc46a"))
 		elif e.type == "block":
 			var lines := ["Ihr Anruf ist uns wichtig!", "Bitte warten …", "Kein Anschluss!", "Haben Sie es neu gestartet?"]
 			effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
-					lines[world.tick_count % lines.size()], Color("c9b6f2"), 10)
+					tr(lines[world.tick_count % lines.size()]), Color("c9b6f2"), 10)
 			effects.add_hit(Vector2(e.x / World.FP + e.facing * 18, (e.y - e.h) / World.FP), 1)
 		elif e.type == "buff":
 			var pitches := ["PREMIUM!", "Jetzt mit Turbo!", "Nur heute!", "Plus-Abo aktiviert!"]
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10),
-					pitches[world.tick_count % pitches.size()], Color("ffd23f"), 12)
+					tr(pitches[world.tick_count % pitches.size()]), Color("ffd23f"), 12)
 		elif e.type == "boss_intro":
-			effects.add_label(Vector2(world.camera_x / World.FP + 320, 120), "FRITZ GABELMANN, LAGERLEITER", Color("ffd23f"), 16)
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 120), tr("FRITZ GABELMANN, LAGERLEITER"), Color("ffd23f"), 16)
 		elif e.type == "boss_phase":
 			var names := {2: "AB INS HOCHREGAL!", 3: "DER STAPLER IST HIN!"}
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), names.get(e.phase, ""), Color("e04848"), 14)
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), tr(names.get(e.phase, "")), Color("e04848"), 14)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 10)
 			_shake = maxi(_shake, 14)
 		elif e.type == "reinforce":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), "VERSTÄRKUNG ZU MIR!", Color("e04848"), 10)
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("VERSTÄRKUNG ZU MIR!"), Color("e04848"), 10)
 		elif e.type == "boss_defeated":
-			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), "PUDDING GERETTET!", Color("ffd23f"), 24)
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), tr("PUDDING GERETTET!"), Color("ffd23f"), 24)
 			_shake = maxi(_shake, 16)
 		elif e.type == "burst":
 			effects.add_hit(Vector2(e.x / World.FP, e.y / World.FP - 6), 2)
 		elif e.type == "reflect":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 12), "ZURÜCK AN ABSENDER!", Color("ffd23f"), 10)
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 12), tr("ZURÜCK AN ABSENDER!"), Color("ffd23f"), 10)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 4)
 		elif e.type == "section_enter":
-			hud.show_banner("%d  %s" % [e.index + 1, e.title.to_upper()])
+			hud.show_banner("%d  %s" % [e.index + 1, tr(e.title).to_upper()])
 		elif e.type == "section_clear":
-			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), "GESCHAFFT!", Color("7cc46a"), 20)
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), tr("GESCHAFFT!"), Color("7cc46a"), 20)
 		elif e.type == "level_complete":
-			hud.show_banner("VERTEILZENTRUM GESCHAFFT!")
+			hud.show_banner(tr("VERTEILZENTRUM GESCHAFFT!"))
 			_finish_level()
 		elif e.type == "order_done":
-			hud.show_banner("LIEFERAUFTRAG: %s" % e.text)
+			hud.show_banner(tr("LIEFERAUFTRAG: %s") % tr(e.text))
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 200),
-					"+%d TRINKGELD" % world.level.orders[e.index].tips, Color("ffd23f"), 14)
+					tr("+%d TRINKGELD") % world.level.orders[e.index].tips, Color("ffd23f"), 14)
 		elif e.type == "ko":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 6), "+%d" % (
 					World.TIP_BOSS if e.fighter == (world.boss.id if world.boss else -1) else World.TIP_PER_KO),
 					Color("ffd23f"), 8)
 		elif e.type == "shipped":
-			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 40), "AB IN DEN VERSAND!", Color("ffd23f"), 12)
+			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 40), tr("AB IN DEN VERSAND!"), Color("ffd23f"), 12)
 			_shake = maxi(_shake, 4)
 		elif e.type == "band_throw":
-			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 30), "AUFS BAND!", Color("4fb3d9"), 10)
+			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 30), tr("AUFS BAND!"), Color("4fb3d9"), 10)
 		elif e.type == "arm":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10), "SORTIERT!", Color("e0b040"), 10)
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10), tr("SORTIERT!"), Color("e0b040"), 10)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP + 20), 3)
 		elif e.type == "drop_in":
 			effects.add_label(Vector2(e.x / World.FP, World.FLOOR_MIN_Y / World.FP - 120), "!", Color("e04848"), 20)
 		elif e.type == "team_throw":
-			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), "TEAMWURF!", Color("4fb3d9"))
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("TEAMWURF!"), Color("4fb3d9"))
 	effects.advance()
 	_sync_views()
 
 
 func _join(slot: int) -> void:
 	heroes[slot] = HERO
-	world.add_player(slot, progress.build_hero(HERO))
+	world.add_player(slot, progress.build_hero(HERO, slot_costume[slot]))
 	hud.levels[slot] = progress.level_of(HERO)
 
 
@@ -165,6 +189,123 @@ func _finish_level() -> void:
 	var res := progress.award(world, heroes)
 	progress.save()
 	hud.show_results(res, progress.tips)
+	screen = Screen.RESULTS
+	menus.show_results_buttons()
+
+
+# --- Menüs ---------------------------------------------------------------------
+
+func _go_title() -> void:
+	screen = Screen.TITLE
+	for slot in World.MAX_PLAYERS:
+		router.slot_device[slot] = InputRouter.NONE
+		heroes[slot] = null
+		slot_costume[slot] = &"?"
+	_reset()
+	menus.show_title()
+
+
+func _start_game() -> void:
+	for slot in World.MAX_PLAYERS:
+		slot_costume[slot] = menus.lobby_costume(slot) if menus.lobby_slots[slot] != null else &"?"
+	_reset()
+	screen = Screen.PLAYING
+	menus.hide_all()
+
+
+func _pause(on: bool) -> void:
+	if on and screen == Screen.PLAYING:
+		screen = Screen.PAUSED
+		menus.show_pause()
+	elif not on and screen == Screen.PAUSED:
+		screen = Screen.PLAYING
+		menus.hide_all()
+
+
+func _on_menu(act: String) -> void:
+	var parts := act.split(":")
+	match parts[0]:
+		"play":
+			for slot in World.MAX_PLAYERS:
+				router.slot_device[slot] = InputRouter.NONE
+			screen = Screen.LOBBY
+			menus.show_lobby()
+		"shop":
+			screen = Screen.SHOP
+			menus.show_shop()
+		"options":
+			screen = Screen.OPTIONS
+			menus.show_options()
+		"quit":
+			get_tree().quit()
+		"back", "to_title":
+			_go_title()
+		"costume":
+			var id := StringName(parts[1])
+			if not progress.owns_costume(HERO, id):
+				progress.buy_costume(HERO, id)
+			elif progress.selected_costume.get(Progress.hero_key(HERO), &"") == id:
+				progress.select_costume(HERO, &"")
+			else:
+				progress.select_costume(HERO, id)
+			progress.save()
+			menus.show_shop()
+		"modifier":
+			var id := StringName(parts[1])
+			if not id in progress.owned_modifiers:
+				progress.buy_modifier(id)
+			else:
+				progress.set_modifier(id, not id in progress.active_modifiers)
+			progress.save()
+			menus.show_shop()
+		"language":
+			progress.language = "en" if TranslationServer.get_locale().begins_with("de") else "de"
+			I18n.setup(progress.language)
+			progress.save()
+			menus.show_options()
+		"fullscreen":
+			progress.fullscreen = not progress.fullscreen
+			_apply_fullscreen()
+			progress.save()
+			menus.show_options()
+		"resume":
+			_pause(false)
+		"restart":
+			_reset()
+			screen = Screen.PLAYING
+			menus.hide_all()
+
+
+func _apply_fullscreen() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if progress.fullscreen
+			else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func _input(event: InputEvent) -> void:
+	var start: bool = event is InputEventJoypadButton and event.pressed \
+			and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
+	var esc: bool = event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).physical_keycode == KEY_ESCAPE
+	var cancel := event.is_action_pressed("ui_cancel")
+	match screen:
+		Screen.PLAYING:
+			if start or esc:
+				_pause(true)
+				get_viewport().set_input_as_handled()
+		Screen.PAUSED:
+			if start or esc or cancel:
+				_pause(false)
+				get_viewport().set_input_as_handled()
+		Screen.LOBBY:
+			if esc:
+				_go_title()
+				get_viewport().set_input_as_handled()
+		Screen.SHOP, Screen.OPTIONS:
+			if esc or cancel:
+				_go_title()
+				get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
@@ -224,7 +365,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			paused = true
 			step_once = true
 		KEY_F5:
-			_reset()
+			if screen in [Screen.PLAYING, Screen.RESULTS]:
+				_reset()
+				screen = Screen.PLAYING
+				menus.hide_all()
 		KEY_F6:
 			# Boss sofort rufen (zum Testen)
 			if world.boss == null:

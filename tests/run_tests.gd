@@ -20,9 +20,11 @@ var level: LevelData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
+var _test_count: int = 0
+var _done: bool = false
 
 
-func _init() -> void:
+func _initialize() -> void:
 	hero = load(HERO_PATH)
 	packer = load(PACKER_PATH)
 	bot = load(BOT_PATH)
@@ -137,17 +139,32 @@ func _init() -> void:
 		"test_progress_builds_levelled_hero",
 		"test_progress_award_and_save_roundtrip",
 		"test_progress_costumes_and_modifier",
+		"test_progress_costume_per_slot",
+		"test_english_texts_complete",
+		"test_language_switch",
 	]
 	for t in tests:
 		_current = t
 		call(t)
+	_test_count = tests.size() + 1
+
+
+## Tests, die einen echten Szenenbaum brauchen, laufen im ersten Frame.
+func _process(_delta: float) -> bool:
+	if _done:
+		return true
+	_done = true
+	for t in ["test_menu_flow"]:
+		_current = t
+		call(t)
 	print("")
 	if _failures == 0:
-		print("OK: %d Tests, %d Prüfungen" % [tests.size(), _checks])
+		print("OK: %d Tests, %d Prüfungen" % [_test_count, _checks])
 		quit(0)
 	else:
 		print("FEHLER: %d von %d Prüfungen fehlgeschlagen" % [_failures, _checks])
 		quit(1)
+	return true
 
 
 # --- Hilfen -----------------------------------------------------------------
@@ -213,7 +230,8 @@ func test_game_scene_loads() -> void:
 	for path in ["res://src/game/fighter_view.gd", "res://src/game/projectile_view.gd",
 			"res://src/game/effects_view.gd", "res://src/game/hud_view.gd",
 			"res://src/game/arena_view.gd", "res://src/game/input_router.gd",
-			"res://src/game/hazard_view.gd"]:
+			"res://src/game/hazard_view.gd", "res://src/game/menus.gd", "res://src/game/lobby_view.gd",
+			"res://src/game/i18n.gd"]:
 		var script: GDScript = load(path)
 		_check(script != null and script.can_instantiate(), "Skript kompiliert: %s" % path)
 	main.free()
@@ -1913,3 +1931,81 @@ func test_progress_costumes_and_modifier() -> void:
 	_check(not prog.set_modifier(&"fragile", true), "Modifikator erst kaufen")
 	prog.tips = 200
 	_check(prog.buy_modifier(&"fragile") and prog.set_modifier(&"fragile", true), "Modifikator kaufen und einschalten")
+
+
+# --- Menüs und Sprachen -------------------------------------------------------
+
+func test_progress_costume_per_slot() -> void:
+	var prog := Progress.new()
+	prog.tips = 500
+	prog.buy_costume(hero, &"rallye")
+	prog.buy_costume(hero, &"nachtschicht")
+	prog.select_costume(hero, &"rallye")
+	_check(prog.build_hero(hero).costume_color == hero.costumes[0].color, "Standard: gewähltes Kostüm")
+	_check(prog.build_hero(hero, &"nachtschicht").costume_color == hero.costumes[1].color, "Slot kann ein anderes tragen")
+	_check(prog.build_hero(hero, &"").costume_color.a == 0.0, "Oder gar keins")
+	var poor := Progress.new()
+	_check(poor.build_hero(hero, &"rallye").costume_color.a == 0.0, "Nicht gekauft: kein Kostüm")
+
+
+## Jeder Text, den das Spiel übersetzt, braucht eine englische Fassung.
+func test_english_texts_complete() -> void:
+	var keys := []
+	var re := RegEx.new()
+	re.compile("tr\\(\"((?:[^\"\\\\]|\\\\.)*)\"\\)")
+	for file in DirAccess.get_files_at("res://src/game"):
+		if not file.ends_with(".gd"):
+			continue
+		var text := FileAccess.get_file_as_string("res://src/game/" + file)
+		for m in re.search_all(text):
+			keys.append(m.get_string(1))
+	_check(keys.size() > 40, "Texte gefunden (%d)" % keys.size())
+	keys.append(hero.display_name)
+	for c in hero.costumes:
+		keys.append(c.display_name)
+	for lu in hero.level_ups:
+		keys.append(lu.text)
+	for sec in level.sections:
+		keys.append(sec.title)
+	for o in level.orders:
+		keys.append(o.text)
+	for id in Progress.MODIFIERS:
+		keys.append(Progress.MODIFIERS[id].name)
+		keys.append(Progress.MODIFIERS[id].text)
+	var missing := I18n.missing(keys)
+	_check(missing.is_empty(), "Englisch vollständig, es fehlen: %s" % str(missing))
+
+
+func test_language_switch() -> void:
+	I18n.setup("en")
+	_check(TranslationServer.translate("Spielen") == "Play", "Englisch: Play")
+	I18n.setup("de")
+	_check(TranslationServer.translate("Spielen") == "Spielen", "Deutsch: Spielen")
+
+
+func test_menu_flow() -> void:
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	_check(main.world != null, "Hauptszene startet")
+	if main.world == null:
+		return
+	_check(main.screen == main.Screen.TITLE, "Start auf dem Titel")
+	_check(main.world.player_count() == 0, "Titel ohne Spieler")
+	main._on_menu("play")
+	_check(main.screen == main.Screen.LOBBY, "Spielen führt zur Heldenauswahl")
+	main.router.slot_device[0] = InputRouter.KEYBOARD
+	main.menus.lobby_slots[0] = {"costume": 0, "ready": true, "prev": 0}
+	main._start_game()
+	_check(main.screen == main.Screen.PLAYING and main.world.players[0] != null, "Spiel startet mit Spieler 1")
+	main._pause(true)
+	_check(main.screen == main.Screen.PAUSED, "Pause")
+	var t: int = main.world.tick_count
+	main._physics_process(1.0 / 60.0)
+	_check(main.world.tick_count == t, "In der Pause steht die Simulation")
+	main._on_menu("resume")
+	main._physics_process(1.0 / 60.0)
+	_check(main.screen == main.Screen.PLAYING and main.world.tick_count == t + 1, "Weiter")
+	main._on_menu("to_title")
+	_check(main.screen == main.Screen.TITLE and main.world.player_count() == 0, "Zurück zum Titel")
+	main.queue_free()
+	I18n.setup("de")

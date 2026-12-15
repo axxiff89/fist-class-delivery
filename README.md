@@ -4,12 +4,21 @@ Beat'em up im **Seniorenheim der Dimensionen**: Die Bewohner von Haus Abendrot
 holen sich ihre Puddinglieferung vom Konzern ZACK! zurück. Godot 4.8, Pixel-Art
 in 640 × 360, lokaler Koop für 1 bis 4 Spieler.
 
-Aktueller Stand: **Kampf-Prototyp** mit Platzhaltergrafik.
+Aktueller Stand: **spielbarer Slice-Ablauf** (Titel, Heldenauswahl, ein Level
+mit fünf Abschnitten und Boss, Ergebnis mit Level-ups) mit Platzhaltergrafik.
 
 ## Starten
 
-Projekt in Godot 4.8 öffnen und F5 drücken. Auf einem freien Gerät
-Angriff oder Sprung drücken, um als nächster Spieler beizutreten.
+Projekt in Godot 4.8 öffnen und F5 drücken. Im Titel **Spielen** wählen
+(Pfeile + Enter oder Steuerkreuz + A). In der **Heldenauswahl** tritt man auf
+einem freien Gerät mit Angriff oder Sprung bei, wählt mit links/rechts ein
+Kostüm und meldet sich mit Angriff bereit (Ausweichen = zurück/gehen). Sind
+alle bereit, geht es los. Mitten im Level kann man jederzeit dazukommen.
+
+**Esc** bzw. **Start** pausiert (Weiter, Neu starten, Zum Titel). Im **Laden**
+gibt es Kostüme und den Modifikator für Trinkgeld, in den **Optionen** Sprache
+(Deutsch/Englisch) und Vollbild. Ohne gespeicherte Wahl richtet sich die
+Sprache nach dem System (sonst Englisch).
 
 | Aktion       | Tastatur              | Controller (Xbox-Namen) |
 |--------------|-----------------------|-------------------------|
@@ -118,7 +127,7 @@ Level brauchen keinen Code. Das alte Endlos-Wellen-System gibt es weiter
   (ein Abschnitt ohne Schaden, 20er-Combo, 5 Gegner aufs Förderband).
 - Damit kauft man **Kostüme** (2 pro Held) und den Modifikator
   **Zerbrechliche Ware** (jeder Treffer tödlich, Boss nimmt dreifachen
-  Schaden). Das Kaufmenü kommt mit den Menüs, `Progress` kann es schon.
+  Schaden). Kaufen im **Laden** im Titelmenü.
 - Combo-Zähler mit Wertung D bis S, Ergebnisbildschirm am Levelende.
 - Gespeichert wird in `user://progress.cfg` (`src/meta/progress.gd`). Der
   Fortschritt baut vor dem Level nur die `FighterData`, die Simulation bleibt
@@ -156,7 +165,10 @@ src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   grab_arm.gd       Greifarm der Sortieranlage
   det_rng.gd        Deterministischer Zufall (xorshift32)
 src/meta/   Fortschritt (Erfahrung, Trinkgeld, Kostüme), gespeichert als ConfigFile
-src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD
+src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD,
+            Menüs (menus.gd, lobby_view.gd), Texte DE/EN (i18n.gd). Neue Texte:
+            tr("Deutscher Text") und englische Fassung in i18n.gd, ein Test
+            prüft, dass keine fehlt.
 data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)
 tests/      Headless-Tests
 tools/      generate_data.gd hat die Start-Daten erzeugt (überschreibt sie!)

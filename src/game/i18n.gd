@@ -1,0 +1,141 @@
+class_name I18n
+extends RefCounted
+## Texte auf Deutsch und Englisch. Der deutsche Text ist der Schlüssel
+## (wie bei gettext): tr("Spielen") liefert auf Englisch "Play" und auf
+## Deutsch den Schlüssel selbst. Neue Texte: hier die englische Fassung
+## ergänzen, sonst erscheint auch im Englischen der deutsche Text.
+
+const EN := {
+	# Menüs
+	"Haus Abendrot liefert zurück.": "Sunset Manor delivers back.",
+	"Trinkgeld: %d": "Tips: %d",
+	"Spielen": "Play",
+	"Laden": "Shop",
+	"Optionen": "Options",
+	"Beenden": "Quit",
+	"LADEN": "SHOP",
+	"%d Trinkgeld": "%d tips",
+	"angezogen": "wearing",
+	"gekauft": "owned",
+	"an": "on",
+	"aus": "off",
+	"Zurück": "Back",
+	"Kaufen, anziehen oder ein- und ausschalten: Enter / A": "Buy, wear or toggle: Enter / A",
+	"OPTIONEN": "OPTIONS",
+	"Sprache: %s": "Language: %s",
+	"Vollbild: %s": "Fullscreen: %s",
+	"PAUSE": "PAUSED",
+	"Weiter": "Resume",
+	"Neu starten": "Restart",
+	"Zum Titel": "Title screen",
+	"Nochmal": "Again",
+	"WER LIEFERT HEUTE?": "WHO'S DELIVERING TODAY?",
+	"J / X: beitreten": "J / X: join",
+	"Stufe %d": "Level %d",
+	"Standard": "Default",
+	"BEREIT!": "READY!",
+	"Angriff: bereit": "Attack: ready",
+	"Ausweichen: gehen": "Dodge: leave",
+	"Bald im Heim: Oma Hilde, Bruno, Dex": "Moving in soon: Granny Hilde, Bruno, Dex",
+	"Modifikator: %s": "Modifier: %s",
+	"Los geht's!": "Here we go!",
+	"Esc: zurück": "Esc: back",
+	# Daten
+	"Testfigur": "Test Dummy",
+	"Rallye-Rot": "Rally Red",
+	"Nachtschicht": "Night Shift",
+	"Zerbrechliche Ware": "Fragile Goods",
+	"Ein Treffer, alles kaputt. Auch du.": "One hit and it's broken. You too.",
+	"Laderampe": "Loading Dock",
+	"Förderband-Halle": "Conveyor Hall",
+	"Sortieranlage": "Sorting Plant",
+	"Lastenaufzug": "Freight Elevator",
+	"Verladehof": "Loading Yard",
+	"Ein Abschnitt ganz ohne Schaden": "Clear a section without taking damage",
+	"Eine 20er-Combo": "Land a 20-hit combo",
+	"5 Gegner aufs Förderband werfen": "Throw 5 enemies onto the conveyor",
+	"+20 Lebensenergie": "+20 health",
+	"Neuer Move: Paketschleuder (Spezial + oben)": "New move: Parcel Launcher (Special + up)",
+	"Zweites Segment der Super-Leiste": "Second super meter segment",
+	# HUD
+	"P%d  Beitreten:": "P%d  Join:",
+	"J / X-Taste drücken": "Press J / X",
+	"P%d %s St.%d": "P%d %s Lv.%d",
+	"Tastatur": "Keyboard",
+	"SUPER!": "SUPER!",
+	"%d TREFFER %s": "%d HITS %s",
+	"FRITZ GABELMANN, LAGERLEITER": "FRITZ FORKMANN, WAREHOUSE BOSS",
+	"PUDDING GERETTET!": "PUDDING SAVED!",
+	"Welle %d": "Wave %d",
+	"Abschnitt %d/%d %s   Welle %d/%d": "Section %d/%d %s   Wave %d/%d",
+	"LOS ▶": "GO ▶",
+	"%s   Gegner %d   Angriffs-Tokens %d/%d": "%s   Enemies %d   Attack tokens %d/%d",
+	"F1 Hitboxen%s  F2 Pause  F3 Einzelbild  F5 Neustart": "F1 Hitboxes%s  F2 Pause  F3 Step  F5 Restart",
+	" an": " on",
+	"LIEFERUNG ABGESCHLOSSEN": "DELIVERY COMPLETE",
+	"K.o.: %d   Paraden: %d": "KOs: %d   Parries: %d",
+	"Längste Combo: %d %s": "Longest combo: %d %s",
+	"Bandwürfe: %d   Versandt: %d": "Belt throws: %d   Shipped: %d",
+	"Erfahrung: +%d": "XP: +%d",
+	"Trinkgeld: +%d": "Tips: +%d",
+	"STUFE %d ERREICHT!": "LEVEL %d REACHED!",
+	"noch %d bis Stufe %d": "%d more to level %d",
+	"Trinkgeld gesamt: %d": "Total tips: %d",
+	# Kulisse
+	"WARENEINGANG": "GOODS IN",
+	"ETAGE %d ▲": "FLOOR %d ▲",
+	# Rufe im Spiel
+	"EXPRESSLIEFERUNG!": "EXPRESS DELIVERY!",
+	"HIGH FIVE!": "HIGH FIVE!",
+	"WIEDER DA!": "BACK ON MY FEET!",
+	"Ihr Anruf ist uns wichtig!": "Your call is important to us!",
+	"Bitte warten …": "Please hold …",
+	"Kein Anschluss!": "Number not available!",
+	"Haben Sie es neu gestartet?": "Have you tried restarting?",
+	"PREMIUM!": "PREMIUM!",
+	"Jetzt mit Turbo!": "Now with turbo!",
+	"Nur heute!": "Today only!",
+	"Plus-Abo aktiviert!": "Plus plan activated!",
+	"AB INS HOCHREGAL!": "UP THE HIGH RACK!",
+	"DER STAPLER IST HIN!": "THE FORKLIFT IS TOAST!",
+	"VERSTÄRKUNG ZU MIR!": "BACKUP, NOW!",
+	"ZURÜCK AN ABSENDER!": "RETURN TO SENDER!",
+	"TEAMWURF!": "TEAM THROW!",
+	"GESCHAFFT!": "CLEARED!",
+	"VERTEILZENTRUM GESCHAFFT!": "DISTRIBUTION CENTER CLEARED!",
+	"LIEFERAUFTRAG: %s": "DELIVERY ORDER: %s",
+	"+%d TRINKGELD": "+%d TIPS",
+	"AB IN DEN VERSAND!": "SHIPPED!",
+	"AUFS BAND!": "ON THE BELT!",
+	"SORTIERT!": "SORTED!",
+}
+
+static var _translation: Translation
+
+
+## Sprache setzen: "de", "en" oder "" (Systemsprache, sonst Englisch).
+static func setup(lang: String) -> void:
+	if _translation == null:
+		_translation = Translation.new()
+		_translation.locale = "en"
+		# Deutsch = Schlüssel. Eigene Übersetzung, damit Godot nicht auf die
+		# Ersatzsprache (Englisch) ausweicht.
+		var de := Translation.new()
+		de.locale = "de"
+		for k in EN:
+			_translation.add_message(k, EN[k])
+			de.add_message(k, k)
+		TranslationServer.add_translation(_translation)
+		TranslationServer.add_translation(de)
+	if lang == "":
+		lang = "de" if OS.get_locale_language() == "de" else "en"
+	TranslationServer.set_locale(lang)
+
+
+## Fehlende Übersetzungen (für den Test): Schlüssel, die es nicht gibt.
+static func missing(keys: Array) -> Array:
+	var out := []
+	for k in keys:
+		if not EN.has(k):
+			out.append(k)
+	return out

@@ -53,12 +53,16 @@ func _draw() -> void:
 		var col := FighterView.PLAYER_COLORS[slot]
 		draw_rect(Rect2(x, 4, 150, 40), Color(0, 0, 0, 0.45))
 		if p == null:
-			draw_string(font, Vector2(x + 4, 16), "P%d  Beitreten:" % (slot + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
-			draw_string(font, Vector2(x + 4, 28), "J / X-Taste drücken", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.7))
+			draw_string(font, Vector2(x + 4, 16), tr("P%d  Beitreten:") % (slot + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
+			draw_string(font, Vector2(x + 4, 28), tr("J / X-Taste drücken"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.7))
 			continue
-		draw_string(font, Vector2(x + 4, 15), "P%d %s St.%d" % [slot + 1, p.data.display_name, levels[slot]], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
-		if p.super_meter < Fighter.SUPER_MAX:
-			draw_string(font, Vector2(x + 96, 15), router.device_name(slot), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))
+		draw_string(font, Vector2(x + 4, 15), tr("P%d %s St.%d") % [slot + 1, tr(p.data.display_name), levels[slot]], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
+		var name_w := font.get_string_size(tr("P%d %s St.%d") % [slot + 1, tr(p.data.display_name), levels[slot]],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var dev := tr(router.device_name(slot))
+		var dev_w := font.get_string_size(dev, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		if p.super_meter < Fighter.SUPER_MAX and name_w + dev_w + 8 < 142:
+			draw_string(font, Vector2(x + 146 - dev_w, 15), dev, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))
 		draw_rect(Rect2(x + 4, 20, 142, 8), Color("1d1626"))
 		draw_rect(Rect2(x + 5, 21, 140 * p.hp / p.data.max_hp, 6), Color("5fd068"))
 		# Energie für Spezialangriffe, Markierung = Kosten eines Spezials
@@ -79,45 +83,45 @@ func _draw() -> void:
 			for seg in range(1, cap / Fighter.SUPER_MAX):
 				draw_rect(Rect2(x + 5 + 140 * seg * Fighter.SUPER_MAX / cap, 35, 1, 6), Color.WHITE)
 			if full:
-				draw_string(font, Vector2(x + 110, 15), "SUPER!", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
+				draw_string(font, Vector2(x + 110, 15), tr("SUPER!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffd23f"))
 		if p.combo_hits >= 2:
-			draw_string(font, Vector2(x + 4, 58), "%d TREFFER %s" % [p.combo_hits, combo_rank(p.combo_hits)],
+			draw_string(font, Vector2(x + 4, 58), tr("%d TREFFER %s") % [p.combo_hits, combo_rank(p.combo_hits)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd23f"))
 
 	# Boss-Leiste unten
 	var boss := world.boss
 	if boss != null and boss.is_alive():
 		draw_rect(Rect2(120, 318, 400, 22), Color(0, 0, 0, 0.55))
-		draw_string(font, Vector2(126, 329), "FRITZ GABELMANN, LAGERLEITER", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("ffd23f"))
+		draw_string(font, Vector2(126, 329), tr("FRITZ GABELMANN, LAGERLEITER"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("ffd23f"))
 		draw_rect(Rect2(124, 331, 392, 6), Color("1d1626"))
 		draw_rect(Rect2(125, 332, 390 * boss.hp / boss.data.max_hp, 4), Color("e04848"))
 		for mark in [1, 2]:
 			draw_rect(Rect2(125 + 390 * mark / 3, 330, 1, 8), Color.WHITE)
 	if world.boss_defeated:
-		draw_string(font, Vector2(0, 110), "PUDDING GERETTET!", HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color("ffd23f"))
-	var where := "Welle %d" % world.wave_number
+		draw_string(font, Vector2(0, 110), tr("PUDDING GERETTET!"), HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color("ffd23f"))
+	var where := tr("Welle %d") % world.wave_number
 	var sec := world.current_section()
 	if sec != null:
-		where = "Abschnitt %d/%d %s   Welle %d/%d" % [world.section_index + 1, world.level.sections.size(),
-			sec.title, mini(world.section_wave, sec.waves.size()), sec.waves.size()]
+		where = tr("Abschnitt %d/%d %s   Welle %d/%d") % [world.section_index + 1, world.level.sections.size(),
+			tr(sec.title), mini(world.section_wave, sec.waves.size()), sec.waves.size()]
 		# Weiter-Pfeil, solange es nach rechts geht
 		if world.level_phase == World.LevelPhase.ADVANCE and (world.tick_count / 20) % 2 == 0:
-			draw_string(font, Vector2(560, 190), "LOS ▶", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd23f"))
+			draw_string(font, Vector2(560, 190), tr("LOS ▶"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd23f"))
 	# Lieferaufträge, solange man zur nächsten Arena läuft
 	if sec != null and world.level_phase == World.LevelPhase.ADVANCE:
 		for i in world.level.orders.size():
 			var done := world.orders_done[i]
-			draw_string(font, Vector2(8, 300 + i * 12), "%s %s" % ["[x]" if done else "[ ]", world.level.orders[i].text],
+			draw_string(font, Vector2(8, 300 + i * 12), "%s %s" % ["[x]" if done else "[ ]", tr(world.level.orders[i].text)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("7cc46a") if done else Color(1, 1, 1, 0.75))
 	if _banner_t > 0:
 		_banner_t -= 1
 		var alpha := minf(1.0, _banner_t / 30.0)
 		draw_rect(Rect2(0, 140, 640, 44), Color(0, 0, 0, 0.5 * alpha))
 		draw_string(font, Vector2(0, 172), _banner, HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color(1, 0.82, 0.25, alpha))
-	var info := "%s   Gegner %d   Angriffs-Tokens %d/%d" % [
+	var info := tr("%s   Gegner %d   Angriffs-Tokens %d/%d") % [
 		where, world.enemy_count(), world.tokens.holders.size(), world.tokens.max_tokens]
 	draw_string(font, Vector2(6, 354), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))
-	var help := "F1 Hitboxen%s  F2 Pause  F3 Einzelbild  F5 Neustart" % (" an" if debug_draw else "")
+	var help := tr("F1 Hitboxen%s  F2 Pause  F3 Einzelbild  F5 Neustart") % (tr(" an") if debug_draw else "")
 	draw_string(font, Vector2(0, 354), help, HORIZONTAL_ALIGNMENT_RIGHT, 634, 8, Color(1, 1, 1, 0.6))
 	if flash > 0:
 		flash -= 1
@@ -125,12 +129,12 @@ func _draw() -> void:
 	if not results.is_empty():
 		_draw_results(font)
 	if paused:
-		draw_string(font, Vector2(0, 180), "PAUSE", HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color.WHITE)
+		draw_string(font, Vector2(0, 180), tr("PAUSE"), HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color.WHITE)
 
 
 func _draw_results(font: Font) -> void:
 	draw_rect(Rect2(40, 50, 560, 260), Color(0.05, 0.03, 0.1, 0.9))
-	draw_string(font, Vector2(40, 76), "LIEFERUNG ABGESCHLOSSEN", HORIZONTAL_ALIGNMENT_CENTER, 560, 18, Color("ffd23f"))
+	draw_string(font, Vector2(40, 76), tr("LIEFERUNG ABGESCHLOSSEN"), HORIZONTAL_ALIGNMENT_CENTER, 560, 18, Color("ffd23f"))
 	var col_w := 560 / maxi(results.size(), 1)
 	for i in results.size():
 		var r: Dictionary = results[i]
@@ -138,30 +142,30 @@ func _draw_results(font: Font) -> void:
 		var x := 40 + i * col_w + 12
 		var c := FighterView.PLAYER_COLORS[r.slot]
 		var lines := [
-			"P%d %s" % [r.slot + 1, r.hero],
-			"K.o.: %d   Paraden: %d" % [st.kos, st.parries],
-			"Längste Combo: %d %s" % [st.max_combo, combo_rank(st.max_combo)],
-			"Bandwürfe: %d   Versandt: %d" % [st.band_throws, st.shipped],
-			"Erfahrung: +%d" % r.xp,
-			"Trinkgeld: +%d" % r.tips,
+			"P%d %s" % [r.slot + 1, tr(r.hero)],
+			tr("K.o.: %d   Paraden: %d") % [st.kos, st.parries],
+			tr("Längste Combo: %d %s") % [st.max_combo, combo_rank(st.max_combo)],
+			tr("Bandwürfe: %d   Versandt: %d") % [st.band_throws, st.shipped],
+			tr("Erfahrung: +%d") % r.xp,
+			tr("Trinkgeld: +%d") % r.tips,
 		]
 		for k in lines.size():
 			draw_string(font, Vector2(x, 100 + k * 14), lines[k], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 10,
 					c if k == 0 else Color.WHITE)
-		var lvl_text := "Stufe %d" % r.level
+		var lvl_text := tr("Stufe %d") % r.level
 		if r.level > r.old_level:
-			lvl_text = "STUFE %d ERREICHT!" % r.level
+			lvl_text = tr("STUFE %d ERREICHT!") % r.level
 		draw_string(font, Vector2(x, 194), lvl_text, HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 12, Color("7cc46a"))
 		var next := Progress.xp_to_next(r.total_xp)
 		if next > 0:
-			draw_string(font, Vector2(x, 208), "noch %d bis Stufe %d" % [next, r.level + 1], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color(1, 1, 1, 0.6))
+			draw_string(font, Vector2(x, 208), tr("noch %d bis Stufe %d") % [next, r.level + 1], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color(1, 1, 1, 0.6))
 		for k in r.unlocked.size():
-			draw_string(font, Vector2(x, 222 + k * 12), r.unlocked[k], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color("ffd23f"))
+			draw_string(font, Vector2(x, 222 + k * 12), tr(r.unlocked[k]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color("ffd23f"))
 	if world.level != null:
 		for i in world.level.orders.size():
 			var done := world.orders_done[i]
 			draw_string(font, Vector2(56, 262 + i * 12), "%s %s (+%d)" % ["[x]" if done else "[ ]",
-					world.level.orders[i].text, world.level.orders[i].tips], HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
+					tr(world.level.orders[i].text), world.level.orders[i].tips], HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
 					Color("7cc46a") if done else Color(1, 1, 1, 0.6))
-	draw_string(font, Vector2(40, 300), "Trinkgeld gesamt: %d    F5: Nochmal" % _results_tips,
+	draw_string(font, Vector2(40, 300), tr("Trinkgeld gesamt: %d") % _results_tips,
 			HORIZONTAL_ALIGNMENT_RIGHT, 548, 10, Color("ffd23f"))
