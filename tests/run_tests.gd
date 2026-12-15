@@ -165,6 +165,10 @@ func _initialize() -> void:
 		"test_event_sounds",
 		"test_fighters_make_sounds",
 		"test_volume_settings",
+		"test_solo_lives_and_game_over",
+		"test_revive_costs_no_life",
+		"test_player_without_lives_is_out",
+		"test_continue_halves_tips",
 	]
 	for t in tests:
 		_current = t
@@ -923,7 +927,7 @@ func _knock_out(w: World, f: Fighter) -> void:
 	f.take_hit(d, packer.combo_start)
 	for i in 200:
 		w.tick([0, 0, 0, 0])
-		if f.state == Fighter.State.DOWNED or f.state == Fighter.State.GETUP:
+		if f.state in [Fighter.State.DOWNED, Fighter.State.GETUP, Fighter.State.DEAD] or w.game_over:
 			break
 	w.fighters.erase(d)
 
@@ -955,6 +959,8 @@ func test_everyone_down_respawns_all() -> void:
 	_knock_out(w, a)
 	_check(a.state == Fighter.State.GETUP and b.state == Fighter.State.GETUP, "Liegen alle, stehen alle auf")
 	_check(a.hp == hero.max_hp and b.hp == hero.max_hp, "Mit voller Energie")
+	_check(a.lives == World.START_LIVES - 1 and b.lives == World.START_LIVES - 1, "Das kostet jeden ein Leben")
+	_check(a.invuln_timer > 0, "Danach kurz unverwundbar")
 
 
 func test_enemies_ignore_downed_players() -> void:
@@ -2032,6 +2038,14 @@ func test_menu_flow() -> void:
 	main._on_menu("resume")
 	main._physics_process(1.0 / 60.0)
 	_check(main.screen == main.Screen.PLAYING and main.world.tick_count == t + 1, "Weiter")
+	main.world.players[0].lives = 1
+	_knock_out(main.world, main.world.players[0])
+	main._physics_process(1.0 / 60.0)
+	_check(main.screen == main.Screen.GAME_OVER, "Ohne Leben: Game over")
+	_check(main.audio.current_music == &"", "Musik verstummt")
+	main._on_menu("continue")
+	_check(main.screen == main.Screen.PLAYING and main.world.players[0].lives == World.START_LIVES, "Weitermachen")
+	main._physics_process(1.0 / 60.0)
 	_check(main.audio.current_music == &"level", "Im Level läuft die Level-Musik")
 	main._on_menu("to_title")
 	_check(main.screen == main.Screen.TITLE and main.world.player_count() == 0, "Zurück zum Titel")
@@ -2368,3 +2382,79 @@ func test_volume_settings() -> void:
 	var q := Progress.load_from(path)
 	_check(q.music_volume == 40 and q.sfx_volume == 0, "Lautstärken werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- Leben und Game over --------------------------------------------------------
+
+func test_solo_lives_and_game_over() -> void:
+	var w := World.new(5)
+	var p := w.add_player(0, hero)
+	_check(p.lives == World.START_LIVES, "Start mit %d Leben" % World.START_LIVES)
+	_knock_out(w, p)
+	_check(p.state == Fighter.State.GETUP and p.hp == hero.max_hp and p.lives == World.START_LIVES - 1,
+			"Allein: Leben weg, volle Energie, steht auf")
+	_run(w, 120)
+	_knock_out(w, p)
+	_check(p.lives == 1, "noch ein Leben")
+	_run(w, 120)
+	var saw_event := false
+	var d := _dummy(w, p.x + 300 * FP, p.y)
+	p.hp = 1
+	p.take_hit(d, packer.combo_start)
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "game_over":
+				saw_event = true
+		if w.game_over:
+			break
+	_check(w.game_over and saw_event, "Letztes Leben weg: Game over")
+	_check(p.state == Fighter.State.DEAD and p.lives == 0, "Spieler ist raus")
+	var t := w.tick_count
+	var sum := w.checksum()
+	_run(w, 30)
+	_check(w.tick_count == t and w.checksum() == sum, "Im Game over steht alles still")
+	w.continue_game()
+	_check(not w.game_over and w.continues == 1, "Weitermachen")
+	_check(p.lives == World.START_LIVES and p.hp == hero.max_hp and p.state == Fighter.State.GETUP,
+			"mit vollen Leben und voller Energie")
+	_run(w, 2)
+	_check(w.tick_count == t + 2, "Spiel läuft weiter")
+
+
+func test_revive_costs_no_life() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	_knock_out(w, b)
+	_check(b.state == Fighter.State.DOWNED and b.lives == World.START_LIVES, "Liegen und warten kostet kein Leben")
+	b.x = a.x + 30 * FP
+	b.y = a.y
+	w.tick([InputBits.TAUNT, 0, 0, 0])
+	_run(w, hero.revive_frames + 2)
+	_check(b.is_standing() and b.lives == World.START_LIVES, "Wiederbelebt ohne Lebensverlust")
+
+
+func test_player_without_lives_is_out() -> void:
+	var r := _two_players()
+	var w: World = r[0]
+	var a: Fighter = r[1]
+	var b: Fighter = r[2]
+	b.lives = 1
+	_knock_out(w, b)
+	_knock_out(w, a)
+	_check(b.state == Fighter.State.DEAD and b.lives == 0, "Ohne Leben bleibt man liegen (raus)")
+	_check(a.state == Fighter.State.GETUP and a.lives == World.START_LIVES - 1, "Der andere spielt weiter")
+	_check(not w.game_over, "Kein Game over, solange einer steht")
+	var e := w.spawn_enemy(packer, b.x + 20 * FP, b.y)
+	_check(w.nearest_player(e) == a, "Gegner ignorieren Ausgeschiedene")
+
+
+func test_continue_halves_tips() -> void:
+	var w := _level_world(level)
+	w.stats[0].tips = 40
+	w.continues = 1
+	var prog := Progress.new()
+	var res := prog.award(w, [hero, null, null, null])
+	_check(prog.tips == 20 and res[0].tips == 20, "Einmal weitergemacht: halbes Trinkgeld")

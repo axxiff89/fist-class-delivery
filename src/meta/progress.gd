@@ -145,7 +145,9 @@ func award(world: World, heroes: Array) -> Array[Dictionary]:
 		var old_xp: int = hero_xp.get(key, 0)
 		var gained := st.xp() + order_xp
 		hero_xp[key] = old_xp + gained
-		tips += st.tips
+		# Jedes Weitermachen halbiert das Trinkgeld dieses Levels.
+		var earned := st.tips >> mini(world.continues, 8)
+		tips += earned
 		var old_lvl := level_for_xp(old_xp)
 		var new_lvl := level_for_xp(old_xp + gained)
 		var unlocked: Array[String] = []
@@ -153,7 +155,7 @@ func award(world: World, heroes: Array) -> Array[Dictionary]:
 			if lu.level > old_lvl and lu.level <= new_lvl:
 				unlocked.append(lu.text)
 		out.append({"slot": slot, "hero": base.display_name, "stats": st, "xp": gained,
-			"tips": st.tips, "old_level": old_lvl, "level": new_lvl, "unlocked": unlocked,
+			"tips": earned, "old_level": old_lvl, "level": new_lvl, "unlocked": unlocked,
 			"total_xp": old_xp + gained})
 	return out
 

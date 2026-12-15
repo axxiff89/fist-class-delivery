@@ -45,8 +45,8 @@ func _sync_sprite() -> void:
 	sprite.region_rect = sheet.region(sheet.frame_for(f))
 	sprite.flip_h = f.facing < 0
 	sprite.position = Vector2(0, -f.h / World.FP)
-	sprite.visible = not (f.state == Fighter.State.DEAD and f.state_age > 16 and (f.state_age / 3) % 2 == 0)
-	sprite.modulate.a = 0.55 if f.state == Fighter.State.DODGE and not f.is_hittable() else 1.0
+	sprite.visible = not _blink_out()
+	sprite.modulate.a = 0.55 if (f.state == Fighter.State.DODGE and not f.is_hittable()) or _is_out() else 1.0
 	var mat := sprite.material as ShaderMaterial
 	apply_costume(mat, sheet, f.data.costume_color)
 	mat.set_shader_parameter(&"flash", _flash())
@@ -90,6 +90,17 @@ func _flash() -> Color:
 	return Color(1, 1, 1, 0)
 
 
+## Besiegte Gegner blinken, bevor sie verschwinden.
+func _blink_out() -> bool:
+	var f := fighter
+	return f.team != 0 and f.state == Fighter.State.DEAD and f.state_age > 16 and (f.state_age / 3) % 2 == 0
+
+
+## Spieler ohne Leben liegen halb durchsichtig herum.
+func _is_out() -> bool:
+	return fighter.team == 0 and fighter.state == Fighter.State.DEAD
+
+
 func _body_rect() -> Rect2:
 	var lift := fighter.h / World.FP
 	return Rect2(-fighter.data.body_width / 2, -lift - fighter.data.body_height,
@@ -123,13 +134,13 @@ func _draw() -> void:
 	if sprite != null:
 		return
 
-	if f.state == Fighter.State.DEAD and f.state_age > 16 and (f.state_age / 3) % 2 == 0:
+	if _blink_out():
 		return
 
 	var color := _base_color()
 	if f.was_hit and f.hitstop > 0:
 		color = Color.WHITE
-	elif f.state == Fighter.State.DODGE and not f.is_hittable():
+	elif (f.state == Fighter.State.DODGE and not f.is_hittable()) or _is_out():
 		color.a = 0.55
 	elif f.invuln_timer > 0 and (f.invuln_timer / 2) % 2 == 0:
 		color = color.lightened(0.5)

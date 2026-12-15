@@ -168,6 +168,12 @@ def sfx():
                       shape(tone("square", 1480, 0.09, duty=0.25), curve=1.5)) * 0.45
     s["back"] = seq(shape(tone("square", 740, 0.04, duty=0.25), curve=0.5),
                     shape(tone("square", 494, 0.08, duty=0.25), curve=1.5)) * 0.45
+    s["life_lost"] = seq(*[shape(tone("square", note_hz(n), 0.09, duty=0.5), curve=0.8) for n in (72, 67)]) * 0.5
+    sad = [(67, 0.22), (66, 0.22), (65, 0.22), (64, 0.7)]
+    s["game_over"] = seq(*[mix(shape(tone("saw", note_hz(n), d, f1=note_hz(n) * (0.94 if i == 3 else 1.0)),
+                                     attack=0.01, curve=0.7) * 0.4,
+                               0.5 * shape(tone("tri", note_hz(n - 12), d), curve=0.7))
+                           for i, (n, d) in enumerate(sad)])
     s["pause"] = seq(shape(tone("tri", 660, 0.05), curve=0.5), shape(tone("tri", 990, 0.08), curve=1.5)) * 0.7
     return s
 

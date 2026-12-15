@@ -128,6 +128,15 @@ Abschnitte und Wellen sind Daten (`LevelData`, `SectionData`, `WaveData`), neue
 Level brauchen keinen Code. Das alte Endlos-Wellen-System gibt es weiter
 (`waves_enabled`), die Tests nutzen es.
 
+### Leben und Game over
+
+Jeder Spieler hat 3 Leben (Herzen unter der Leiste). Wer ohne Energie
+zu Boden geht, während ein Mitspieler steht, wartet auf Wiederbelebung und
+verliert kein Leben. Liegen alle, steht jeder mit einem übrigen Leben wieder
+auf (kurz unverwundbar), wer keins mehr hat, ist raus. Ist niemand mehr übrig:
+**Lieferung gescheitert**. Weitermachen gibt allen wieder 3 Leben, halbiert
+aber das Trinkgeld des Levels; alternativ Neu starten oder Zum Titel.
+
 ### Fortschritt: Erfahrung, Stufen, Trinkgeld
 
 - **Erfahrung** pro Level: K.o. 10, Parade 15, Bandwurf/Versand je 5, Stilpunkte

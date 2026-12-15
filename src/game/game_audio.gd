@@ -10,7 +10,7 @@ const SOUNDS: Array[StringName] = [
 	&"hit_light", &"hit_heavy", &"whoosh", &"whoosh_big", &"jump", &"land", &"dash",
 	&"parry", &"block", &"super", &"ko", &"thud", &"coin", &"buff", &"reflect", &"throw",
 	&"shipped", &"boss_horn", &"fanfare", &"go", &"clap", &"revive", &"servo",
-	&"blip", &"select", &"back", &"pause",
+	&"blip", &"select", &"back", &"pause", &"life_lost", &"game_over",
 ]
 const MUSIC: Array[StringName] = [&"menu", &"level", &"boss"]
 const VOICES := 12
@@ -118,6 +118,9 @@ func play_music(track: StringName) -> void:
 	current_music = track
 	if music_player == null or _silent:
 		return
+	if track == &"":
+		music_player.stop()
+		return
 	music_player.stream = streams.get(StringName("music_" + track))
 	if music_player.stream != null:
 		music_player.play()
@@ -199,6 +202,12 @@ static func event_sound(e: Dictionary) -> StringName:
 			return &"servo"
 		"burst":
 			return &"whoosh_big"
+		"life_lost":
+			return &"life_lost"
+		"game_over":
+			return &"game_over"
+		"continue":
+			return &"go"
 	return &""
 
 

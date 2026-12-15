@@ -113,6 +113,18 @@ func show_pause() -> void:
 	])
 
 
+func show_game_over() -> void:
+	clear()
+	_dim(0.65)
+	_label(tr("LIEFERUNG GESCHEITERT"), Vector2(0, 70), 640, 26, Color("e04848"))
+	_label(tr("Zustellung nicht möglich. Eine Benachrichtigungskarte liegt im Briefkasten."),
+			Vector2(0, 110), 640, 11, Color(1, 1, 1, 0.85))
+	_label(tr("Weitermachen halbiert das Trinkgeld dieses Levels."), Vector2(0, 128), 640, 10, YELLOW)
+	_buttons(Vector2(240, 160), [
+		[tr("Weitermachen"), "continue"], [tr("Neu starten"), "restart"], [tr("Zum Titel"), "to_title"],
+	])
+
+
 func show_results_buttons() -> void:
 	clear()
 	var row := HBoxContainer.new()
