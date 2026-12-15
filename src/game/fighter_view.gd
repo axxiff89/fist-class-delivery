@@ -79,6 +79,8 @@ func _draw() -> void:
 	draw_rect(body.grow(1), Color(OUTLINE, color.a))
 	draw_rect(body, color)
 	_draw_head(body, f)
+	if f.is_flyer() and lift > 0:
+		_draw_rotors(body, f)
 	if f.data.front_guard and f.state in [Fighter.State.IDLE, Fighter.State.WALK, Fighter.State.BLOCK, Fighter.State.ATTACK]:
 		_draw_shield(body, f)
 	if f.state == Fighter.State.GRAB:
@@ -112,6 +114,18 @@ func _draw() -> void:
 
 	if debug_draw:
 		_draw_debug()
+
+
+func _draw_rotors(body: Rect2, f: Fighter) -> void:
+	# Zwei Rotoren, die abwechselnd blinken
+	var phase := (f.state_age / 2) % 2
+	for side: int in [-1, 1]:
+		var cx: float = body.get_center().x + side * (body.size.x / 2 - 2)
+		draw_rect(Rect2(cx - 1, body.position.y - 6, 2, 6), OUTLINE)
+		var w := 14 if phase == 0 else 8
+		draw_rect(Rect2(cx - w / 2, body.position.y - 8, w, 2), Color("d8d8e8"))
+	# Paketklaue unten
+	draw_rect(Rect2(body.get_center().x - 5, body.end.y, 10, 3), OUTLINE)
 
 
 func _draw_shield(body: Rect2, f: Fighter) -> void:

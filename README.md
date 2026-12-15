@@ -60,8 +60,14 @@ Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
   hinten treffen, greifen, parieren (taumelnd blockt er nicht) oder Spezial,
   Super und Würfe (die durchbrechen den Schild).
 
+- **Lieferdrohne (ab Welle 3):** schwebt über Kopfhöhe und wirft Pakete.
+  Schläge am Boden erreichen sie nicht: Sprungtritt, Super oder das Paket mit
+  einem Schlag **zurück an den Absender** schicken. Getroffen stürzt sie ab und
+  steigt danach wieder auf.
+
 Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
-`ai_strike_range`, `ai_turn_delay`), die KI in `enemy_brain.gd` ist dieselbe.
+`hover_height`, `ai_strike_range`, `ai_turn_delay`; Geschosse über die
+`projectile_*`-Felder in `AttackData`), die KI in `enemy_brain.gd` ist dieselbe.
 
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart.
@@ -85,6 +91,7 @@ src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   attack_tokens.gd  Begrenzt gleichzeitige Angreifer (1 + Spielerzahl)
   attack_data.gd, hitbox_data.gd, fighter_data.gd   Resources für den Inspector
   input_bits.gd     Eingabe eines Ticks als Bitmaske
+  projectile.gd     Geschosse (Pakete), zurückschlagbar
   det_rng.gd        Deterministischer Zufall (xorshift32)
 src/game/   Darstellung und Geräte: Szene, Eingabe, Platzhalter-Grafik, HUD
 data/       Angriffe und Figuren als .tres (im Inspector bearbeiten)

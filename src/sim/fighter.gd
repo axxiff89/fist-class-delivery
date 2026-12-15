@@ -402,6 +402,8 @@ func _step_ground(world: World) -> void:
 
 func _step_attack(world: World) -> void:
 	attack_frame += 1
+	if attack_frame == attack.projectile_frame:
+		world.spawn_projectile(self, attack)
 	if attack.rehit_interval > 0 and attack_frame % attack.rehit_interval == 0:
 		hit_ids.clear()
 	if attack_frame >= attack.cancel_start:
@@ -837,7 +839,26 @@ func _set_state(s: State) -> void:
 	state_age = 0
 
 
+func is_flyer() -> bool:
+	return data.hover_height > 0
+
+
+## Flieger halten ihre Höhe, solange sie nicht abgeschossen wurden.
+func _is_hovering() -> bool:
+	if not is_flyer():
+		return false
+	return state in [State.IDLE, State.WALK, State.ATTACK, State.HITSTUN, State.BLOCK, State.GETUP]
+
+
 func _apply_motion(world: World) -> void:
+	if _is_hovering():
+		x += vx
+		y += vy
+		var target_h := data.hover_height * World.FP
+		h += (target_h - h) / 6
+		vh = 0
+		world.clamp_fighter(self)
+		return
 	x += vx
 	y += vy
 	if is_airborne_state() or h > 0:

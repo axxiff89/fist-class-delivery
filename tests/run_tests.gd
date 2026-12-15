@@ -6,11 +6,13 @@ extends SceneTree
 const HERO_PATH := "res://data/fighters/test_hero.tres"
 const PACKER_PATH := "res://data/fighters/packer.tres"
 const BOT_PATH := "res://data/fighters/service_bot.tres"
+const DRONE_PATH := "res://data/fighters/delivery_drone.tres"
 const FP := World.FP
 
 var hero: FighterData
 var packer: FighterData
 var bot: FighterData
+var drone: FighterData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -20,7 +22,9 @@ func _init() -> void:
 	hero = load(HERO_PATH)
 	packer = load(PACKER_PATH)
 	bot = load(BOT_PATH)
+	drone = load(DRONE_PATH)
 	var tests := [
+		"test_game_scene_loads",
 		"test_determinism",
 		"test_walk_is_fixed_point",
 		"test_jump_lands",
@@ -72,6 +76,13 @@ func _init() -> void:
 		"test_bot_turns_slowly",
 		"test_bot_attacks_player",
 		"test_waves_add_bots",
+		"test_drone_hovers",
+		"test_ground_jab_misses_drone",
+		"test_jump_kick_downs_drone",
+		"test_drone_package_hits_player",
+		"test_package_can_be_reflected",
+		"test_package_bursts_on_ground",
+		"test_waves_add_drones_later",
 	]
 	for t in tests:
 		_current = t
@@ -136,13 +147,29 @@ func _scripted_inputs(n: int) -> Array:
 
 # --- Tests ------------------------------------------------------------------
 
+## Kompiliert alle Spiel-Skripte (Darstellung, HUD, Eingabe), damit auch
+## Fehler außerhalb der Simulation in der CI auffallen.
+func test_game_scene_loads() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	_check(scene != null, "Hauptszene lädt")
+	if scene == null:
+		return
+	var main := scene.instantiate()
+	_check(main != null and main.get_script() != null, "Hauptszene lässt sich instanziieren")
+	for path in ["res://src/game/fighter_view.gd", "res://src/game/projectile_view.gd",
+			"res://src/game/effects_view.gd", "res://src/game/hud_view.gd",
+			"res://src/game/arena_view.gd", "res://src/game/input_router.gd"]:
+		var script: GDScript = load(path)
+		_check(script != null and script.can_instantiate(), "Skript kompiliert: %s" % path)
+	main.free()
+
 func test_determinism() -> void:
 	var inputs := _scripted_inputs(1800)
 	var sums: Array = []
 	for run in 2:
 		var w := World.new(1234)
 		w.wave_enemy = packer
-		w.wave_elite = bot
+		w.wave_extras.assign([bot, drone])
 		w.waves_enabled = true
 		w.add_player(0, hero)
 		w.add_player(1, hero)
@@ -936,7 +963,7 @@ func test_bot_attacks_player() -> void:
 func test_waves_add_bots() -> void:
 	var w := _world_with_hero()
 	w.wave_enemy = packer
-	w.wave_elite = bot
+	w.wave_extras.assign([bot])
 	w.waves_enabled = true
 	w.wave_number = 1
 	w.wave_timer = 1
@@ -946,3 +973,120 @@ func test_waves_add_bots() -> void:
 		if f.data == bot:
 			bots += 1
 	_check(w.wave_number == 2 and bots == 1, "Ab Welle 2 kommt ein Bot dazu (Bots: %d)" % bots)
+
+
+# --- Lieferdrohne -----------------------------------------------------------
+
+func _drone_at(w: World, px: int, py: int, facing: int) -> Fighter:
+	var d := w.spawn_enemy(drone, px, py)
+	w.brains.pop_back()
+	d.facing = facing
+	d.h = drone.hover_height * FP
+	return d
+
+
+func test_drone_hovers() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := w.spawn_enemy(drone, p.x + 200 * FP, p.y)
+	_run(w, 60)
+	_check(absi(d.h - drone.hover_height * FP) <= 2 * FP, "Drohne schwebt in %d px Höhe (war %d)" % [drone.hover_height, d.h / FP])
+
+
+func test_ground_jab_misses_drone() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.facing = 1
+	var d := _drone_at(w, p.x + 24 * FP, p.y, -1)
+	_press(w, InputBits.ATTACK)
+	_run(w, 10)
+	_check(d.hp == drone.max_hp, "Schlag am Boden erreicht die Drohne nicht")
+
+
+func test_jump_kick_downs_drone() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.facing = 1
+	var d := _drone_at(w, p.x + 30 * FP, p.y, -1)
+	_press(w, InputBits.JUMP)
+	_run(w, 8)
+	_press(w, InputBits.ATTACK)
+	var fell := false
+	for i in 120:
+		w.tick([0, 0, 0, 0])
+		if d.state == Fighter.State.KNOCKDOWN:
+			fell = true
+			break
+	_check(d.hp < drone.max_hp, "Sprungtritt trifft die Drohne")
+	_check(fell and d.h == 0, "Getroffene Drohne stürzt zu Boden")
+	_run(w, drone.knockdown_frames + drone.getup_frames + 40)
+	_check(d.h > 50 * FP, "Danach steigt sie wieder auf")
+
+
+func test_drone_package_hits_player() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := _drone_at(w, p.x + drone.ai_strike_range * FP, p.y, -1)
+	d.start_attack(drone.combo_start)
+	var spawned := false
+	for i in 80:
+		w.tick([0, 0, 0, 0])
+		if not w.projectiles.is_empty():
+			spawned = true
+	_check(spawned, "Drohne wirft ein Paket")
+	_check(p.hp == p.data.max_hp - drone.combo_start.projectile_impact.damage, "Paket trifft den Spieler")
+
+
+func test_package_can_be_reflected() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.facing = 1
+	var d := _drone_at(w, p.x + drone.ai_strike_range * FP, p.y, -1)
+	d.start_attack(drone.combo_start)
+	var reflected := false
+	var pressed := false
+	for i in 90:
+		var bits := 0
+		# Zuschlagen, sobald das Paket kurz vor dem Spieler ist
+		if not pressed and not w.projectiles.is_empty() and w.projectiles[0].x - p.x <= 48 * FP:
+			bits = InputBits.ATTACK
+			pressed = true
+		w.tick([bits, 0, 0, 0])
+		for e in w.events:
+			if e.type == "reflect":
+				reflected = true
+	_check(reflected, "Schlag schlägt das Paket zurück")
+	_check(p.hp == p.data.max_hp, "Spieler bleibt unverletzt")
+	_check(d.hp <= drone.max_hp - drone.combo_start.projectile_reflect.damage, "Zurückgeschlagenes Paket trifft die Drohne")
+
+
+func test_package_bursts_on_ground() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := _drone_at(w, p.x + 250 * FP, p.y, 1)
+	d.start_attack(drone.combo_start)
+	var burst := false
+	for i in 80:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "burst":
+				burst = true
+	_check(burst and w.projectiles.is_empty(), "Paket zerplatzt am Boden")
+
+
+func test_waves_add_drones_later() -> void:
+	var w := _world_with_hero()
+	w.wave_enemy = packer
+	w.wave_extras.assign([bot, drone])
+	w.waves_enabled = true
+	w.wave_number = 2
+	w.wave_timer = 1
+	w.tick([0, 0, 0, 0])
+	var drones := 0
+	var bots := 0
+	for f in w.fighters:
+		if f.data == drone:
+			drones += 1
+		elif f.data == bot:
+			bots += 1
+	_check(w.wave_number == 3 and drones == 1 and bots == 1, "Welle 3: ein Bot und eine Drohne (%d/%d)" % [bots, drones])

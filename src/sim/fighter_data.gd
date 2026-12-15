@@ -68,6 +68,8 @@ extends Resource
 @export var throw_attack: AttackData
 
 @export_group("Gegner")
+## Schwebt in dieser Höhe (px), 0 = läuft am Boden. Treffer holen Flieger herunter.
+@export var hover_height: int = 0
 ## Blockt Treffer von vorne (Schild), solange er steht oder läuft.
 @export var front_guard: bool = false
 ## Wie lange ein geblockter Treffer ihn zurückwirft.

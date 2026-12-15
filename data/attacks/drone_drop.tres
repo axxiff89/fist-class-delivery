@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_vlkdk"]
+[ext_resource type="Resource" path="res://data/attacks/drone_package_impact.tres" id="2_4e1xn"]
+[ext_resource type="Resource" path="res://data/attacks/drone_package_reflected.tres" id="3_muwj1"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="4_ufmhv"]
+
+[resource]
+script = ExtResource("4_ufmhv")
+id = &"drone_drop"
+total_frames = 50
+projectile_frame = 22
+projectile_impact = ExtResource("2_4e1xn")
+projectile_reflect = ExtResource("3_muwj1")
+projectile_offset_x = 6
+projectile_vx = 3.0
+projectile_gravity = 0.25
+cancel_start = 99

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_8y36e"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_5w2du"]
+
+[resource]
+script = ExtResource("2_5w2du")
+id = &"drone_package_impact"
+total_frames = 1
+damage = 8
+hitstun = 20
+hitstop = 5
+knockback_x = 2.0
+cancel_start = 99
