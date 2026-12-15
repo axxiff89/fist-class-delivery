@@ -16,6 +16,8 @@ extends Resource
 @export var energy_cost: int = 0
 ## Die ersten n Frames ist der Angreifer unverwundbar.
 @export var invuln_frames: int = 0
+## Durchbricht Schilde (Spezial, Super, Würfe).
+@export var guard_break: bool = false
 ## Treffer füllen die Super-Leiste (bei Supers aus).
 @export var builds_meter: bool = true
 

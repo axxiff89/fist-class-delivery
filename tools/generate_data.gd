@@ -39,33 +39,38 @@ func _init() -> void:
 		[_hb(6, 14, 22, 20, 40, 44, 12), _hb(6, 14, -22, 20, 40, 44, 12)],
 		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 5.0,
 		"knockdown": true, "screen_shake": 3, "energy_cost": 34, "invuln_frames": 14,
-		"radial_knockback": true})
+		"radial_knockback": true, "guard_break": true})
 	# Griff: Knie-Stoß und Wurf. Ohne Hitboxen, werden direkt angewendet.
 	var grab_strike := _attack(&"hero_grab_knee", 14, 99, [],
 		{"damage": 4, "hitstop": 4, "hitstun": 0, "knockback_x": 0.0})
 	var throw := _attack(&"hero_throw", 20, 99, [],
 		{"damage": 10, "hitstop": 6, "hitstun": 30, "knockback_x": 5.5, "knockback_h": 4.5,
-		"knockdown": true, "screen_shake": 3})
+		"knockdown": true, "screen_shake": 3, "guard_break": true})
 
 	# Super "Expresslieferung": Sturmlauf mit vielen Treffern, dann Druckwelle.
 	var super_finish := _attack(&"hero_super_finish", 34, 99,
 		[_hb(4, 9, 0, 0, 180, 100, 40)],
 		{"damage": 16, "hitstop": 10, "hitstun": 40, "knockback_x": 4.5, "knockback_h": 7.0,
 		"knockdown": true, "screen_shake": 6, "invuln_frames": 34, "builds_meter": false,
-		"radial_knockback": true})
+		"radial_knockback": true, "guard_break": true})
 	var super_rush := _attack(&"hero_super_rush", 44, 99, [_hb(4, 40, 16, 0, 48, 80, 16)],
 		{"damage": 3, "hitstop": 2, "hitstun": 50, "knockback_x": 5.5, "screen_shake": 1,
 		"move_x": 5.0, "move_frames": 40, "rehit_interval": 6, "invuln_frames": 44,
-		"builds_meter": false, "auto_next": super_finish})
+		"builds_meter": false, "auto_next": super_finish, "guard_break": true})
 	# Teamwurf: Wirkung des geworfenen Mitspielers auf Gegner.
 	var team_throw := _attack(&"hero_team_throw_impact", 1, 99, [],
 		{"damage": 14, "hitstop": 6, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 4.0,
-		"knockdown": true, "screen_shake": 3})
+		"knockdown": true, "screen_shake": 3, "guard_break": true})
 
 	# --- Packer: ein langsamer, gut lesbarer Schlag ---------------------------
 	var packer_punch := _attack(&"packer_punch", 40, 99, [_hb(16, 19, 24, 40, 32, 20, 8)],
 		{"damage": 8, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "move_x": 1.5,
 		"move_frames": 18})
+
+	# --- Kundenservice-Bot: Schild vorne, langer Schildstoß -----------------
+	var bot_bash := _attack(&"bot_shield_bash", 46, 99, [_hb(20, 24, 30, 20, 34, 50, 10)],
+		{"damage": 10, "hitstop": 6, "hitstun": 24, "knockback_x": 4.0, "move_x": 1.5,
+		"move_frames": 16, "screen_shake": 2})
 
 	var attacks := {
 		"hero_finisher_forward": fin_forward, "hero_finisher_up": fin_up,
@@ -73,14 +78,14 @@ func _init() -> void:
 		"hero_jab_1": jab1, "hero_jump_kick": jump_kick, "packer_punch": packer_punch,
 		"hero_special_spin": special, "hero_grab_knee": grab_strike, "hero_throw": throw,
 		"hero_super_finish": super_finish, "hero_super_rush": super_rush,
-		"hero_team_throw_impact": team_throw,
+		"hero_team_throw_impact": team_throw, "bot_shield_bash": bot_bash,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
 	for key in ["hero_finisher_forward", "hero_finisher_up", "hero_finisher_down",
 			"hero_jab_3", "hero_jab_2", "hero_jab_1", "hero_jump_kick", "packer_punch",
 			"hero_special_spin", "hero_grab_knee", "hero_throw",
-			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact"]:
+			"hero_super_finish", "hero_super_rush", "hero_team_throw_impact", "bot_shield_bash"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -120,6 +125,24 @@ func _init() -> void:
 	packer.color = Color("7a8fa6")
 	packer.combo_start = packer_punch
 	_save(packer, "res://data/fighters/packer.tres")
+
+	var bot := FighterData.new()
+	bot.display_name = "Kundenservice-Bot"
+	bot.max_hp = 70
+	bot.walk_speed_x = 1.0
+	bot.walk_speed_y = 0.7
+	bot.gravity = 0.5
+	bot.body_width = 34
+	bot.body_height = 80
+	bot.body_depth = 6
+	bot.color = Color("9a7fc2")
+	bot.combo_start = bot_bash
+	bot.front_guard = true
+	bot.block_frames = 12
+	bot.ai_strike_range = 44
+	bot.ai_turn_delay = 45
+	bot.knockdown_frames = 44
+	_save(bot, "res://data/fighters/service_bot.tres")
 
 	print("Daten erzeugt.")
 	quit()

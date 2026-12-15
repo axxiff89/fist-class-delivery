@@ -11,6 +11,7 @@ enum State {
 	IDLE, WALK, JUMP, ATTACK, AIR_ATTACK, LAND, HITSTUN, LAUNCHED, KNOCKDOWN, GETUP, DEAD,
 	DODGE, GRAB, GRABBED, RECOVER,
 	TAUNT, HIGH_FIVE, TEAM_CARRY, CARRIED, REVIVE, DOWNED,
+	BLOCK,
 }
 
 ## Wie lange eine Taste gepuffert bleibt (in Frames ohne Hitstop).
@@ -37,6 +38,9 @@ const GRAB_MAX_STRIKES := 3
 const GRAB_START_DELAY := 6
 const THROW_RECOVERY := 16
 const GRAB_RELEASE_RECOVERY := 10
+
+## Schild: Einfrieren beider Seiten bei einem geblockten Treffer.
+const BLOCK_HITSTOP := 4
 
 ## Super-Leiste: Größe eines Segments und Zuwachs.
 const SUPER_MAX := 100
@@ -190,9 +194,28 @@ func add_meter(amount: int) -> void:
 	super_meter = clampi(super_meter + amount, 0, SUPER_MAX)
 
 
+## Blockt diesen Angriff mit dem Schild? Nur von vorne, nur im Stehen/Laufen.
+func can_guard_against(attacker: Fighter, a: AttackData) -> bool:
+	if not data.front_guard or a.guard_break or h > 0:
+		return false
+	if state != State.IDLE and state != State.WALK and state != State.BLOCK:
+		return false
+	var from := 1 if attacker.x >= x else -1
+	return from == facing
+
+
+func block(attacker: Fighter) -> void:
+	_set_state(State.BLOCK)
+	state_timer = data.block_frames
+	hitstop = BLOCK_HITSTOP
+	vx = -facing * World.fp(1.5)
+	vy = 0
+
+
 ## Kann gepackt werden: steht am Boden und greift gerade nicht an.
 func is_grabbable() -> bool:
-	return h == 0 and invuln_timer == 0 and (state == State.IDLE or state == State.WALK or state == State.HITSTUN)
+	return h == 0 and invuln_timer == 0 and (state == State.IDLE or state == State.WALK \
+			or state == State.HITSTUN or state == State.BLOCK)
 
 
 ## Hurtbox als [x0, x1, h0, h1] in Subpixeln.
@@ -261,7 +284,7 @@ func step(world: World) -> void:
 			_step_air_attack()
 		State.LAND, State.RECOVER:
 			_count_down_to_idle()
-		State.HITSTUN:
+		State.HITSTUN, State.BLOCK:
 			vx = vx * 7 / 8
 			_count_down_to_idle()
 		State.LAUNCHED:

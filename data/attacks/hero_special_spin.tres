@@ -30,6 +30,7 @@ total_frames = 36
 hitboxes = Array[ExtResource("1_kckcv")]([SubResource("Resource_0k77q"), SubResource("Resource_vuhoc")])
 energy_cost = 34
 invuln_frames = 14
+guard_break = true
 damage = 12
 hitstun = 30
 hitstop = 7

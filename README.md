@@ -52,6 +52,17 @@ Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
 - Wer im Koop keine Energie mehr hat, bleibt liegen, bis ihm jemand hilft.
   Liegen alle, stehen alle wieder auf (noch kein Game Over).
 
+### Gegner
+
+- **Packer:** Grund-Gegner in Gruppen, langsamer, angekündigter Schlag.
+- **Kundenservice-Bot (ab Welle 2):** blockt Treffer von vorne mit dem Schild
+  („Ihr Anruf ist uns wichtig!“) und dreht sich nur langsam um. Knacken: von
+  hinten treffen, greifen, parieren (taumelnd blockt er nicht) oder Spezial,
+  Super und Würfe (die durchbrechen den Schild).
+
+Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
+`ai_strike_range`, `ai_turn_delay`), die KI in `enemy_brain.gd` ist dieselbe.
+
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart.
 
@@ -70,7 +81,7 @@ Die Tests laufen auch automatisch bei jedem Pull Request (GitHub Actions).
 src/sim/    Simulation: deterministisch, ohne Nodes und ohne Godot-Physik
   world.gd          Ein tick() = 1/60 s. Treffer, Kamera, Gegnerwellen, Prüfsumme
   fighter.gd        Figur: Zustände, Bewegung (x, Tiefe y, Höhe h), Combo, Puffer
-  packer_brain.gd   Gegner-KI, drückt dieselben "Tasten" wie ein Spieler
+  enemy_brain.gd    Gegner-KI, drückt dieselben "Tasten" wie ein Spieler
   attack_tokens.gd  Begrenzt gleichzeitige Angreifer (1 + Spielerzahl)
   attack_data.gd, hitbox_data.gd, fighter_data.gd   Resources für den Inspector
   input_bits.gd     Eingabe eines Ticks als Bitmaske

@@ -5,10 +5,12 @@ extends SceneTree
 
 const HERO_PATH := "res://data/fighters/test_hero.tres"
 const PACKER_PATH := "res://data/fighters/packer.tres"
+const BOT_PATH := "res://data/fighters/service_bot.tres"
 const FP := World.FP
 
 var hero: FighterData
 var packer: FighterData
+var bot: FighterData
 var _failures: int = 0
 var _checks: int = 0
 var _current: String = ""
@@ -17,6 +19,7 @@ var _current: String = ""
 func _init() -> void:
 	hero = load(HERO_PATH)
 	packer = load(PACKER_PATH)
+	bot = load(BOT_PATH)
 	var tests := [
 		"test_determinism",
 		"test_walk_is_fixed_point",
@@ -61,6 +64,14 @@ func _init() -> void:
 		"test_downed_player_can_be_revived",
 		"test_everyone_down_respawns_all",
 		"test_enemies_ignore_downed_players",
+		"test_bot_blocks_front_hits",
+		"test_bot_hit_from_behind",
+		"test_special_breaks_guard",
+		"test_bot_can_be_grabbed",
+		"test_bot_hittable_when_staggered",
+		"test_bot_turns_slowly",
+		"test_bot_attacks_player",
+		"test_waves_add_bots",
 	]
 	for t in tests:
 		_current = t
@@ -131,6 +142,7 @@ func test_determinism() -> void:
 	for run in 2:
 		var w := World.new(1234)
 		w.wave_enemy = packer
+		w.wave_elite = bot
 		w.waves_enabled = true
 		w.add_player(0, hero)
 		w.add_player(1, hero)
@@ -830,3 +842,107 @@ func test_enemies_ignore_downed_players() -> void:
 	_knock_out(w, b)
 	var e := w.spawn_enemy(packer, b.x + 20 * FP, b.y)
 	_check(w.nearest_player(e) == a, "Gegner zielen auf den stehenden Spieler")
+
+
+# --- Kundenservice-Bot ------------------------------------------------------
+
+func _bot_in_front(w: World, p: Fighter, bot_facing: int, dist_px: int = 26) -> Fighter:
+	p.facing = 1
+	var b := w.spawn_enemy(bot, p.x + dist_px * FP, p.y)
+	w.brains.pop_back()
+	b.facing = bot_facing
+	return b
+
+
+func test_bot_blocks_front_hits() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := _bot_in_front(w, p, -1)
+	var blocked := false
+	_press(w, InputBits.ATTACK)
+	for i in 10:
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "block":
+				blocked = true
+	_check(blocked, "Schlag von vorne wird geblockt")
+	_check(b.hp == bot.max_hp, "Kein Schaden durch den Schild")
+	_check(p.combo_hits == 0, "Geblockte Treffer zählen nicht")
+
+
+func test_bot_hit_from_behind() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := _bot_in_front(w, p, 1)
+	_press(w, InputBits.ATTACK)
+	_run(w, 10)
+	_check(b.hp < bot.max_hp, "Von hinten trifft der Schlag")
+
+
+func test_special_breaks_guard() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := _bot_in_front(w, p, -1)
+	w.tick([InputBits.SPECIAL, 0, 0, 0])
+	_run(w, 20)
+	_check(b.hp < bot.max_hp, "Spezial durchbricht den Schild")
+
+
+func test_bot_can_be_grabbed() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := _bot_in_front(w, p, -1, 32)
+	w.tick([InputBits.RIGHT, 0, 0, 0])
+	_check(p.state == Fighter.State.GRAB and b.state == Fighter.State.GRABBED, "Bot lässt sich packen")
+
+
+func test_bot_hittable_when_staggered() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := _bot_in_front(w, p, -1)
+	b.get_parried()
+	_press(w, InputBits.ATTACK)
+	_run(w, 10)
+	_check(b.hp < bot.max_hp, "Taumelnder Bot (z. B. nach Parade) blockt nicht")
+
+
+func test_bot_turns_slowly() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := w.spawn_enemy(bot, p.x + 120 * FP, p.y)
+	b.facing = -1
+	w.brains[-1].facing_dir = -1
+	_run(w, 2)
+	p.x = b.x + 60 * FP  # Spieler springt hinter den Bot
+	_run(w, bot.ai_turn_delay - 5)
+	_check(b.facing == -1, "Bot schaut noch in die alte Richtung")
+	_run(w, 12)
+	_check(b.facing == 1, "Nach der Verzögerung dreht er sich um")
+
+
+func test_bot_attacks_player() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var b := w.spawn_enemy(bot, p.x + 150 * FP, p.y)
+	var hurt := false
+	for i in 900:
+		w.tick([0, 0, 0, 0])
+		if p.hp < p.data.max_hp:
+			hurt = true
+			break
+	_check(hurt, "Bot läuft heran und trifft mit dem Schildstoß")
+
+
+func test_waves_add_bots() -> void:
+	var w := _world_with_hero()
+	w.wave_enemy = packer
+	w.wave_elite = bot
+	w.waves_enabled = true
+	w.wave_number = 1
+	w.wave_timer = 1
+	w.tick([0, 0, 0, 0])
+	var bots := 0
+	for f in w.fighters:
+		if f.data == bot:
+			bots += 1
+	_check(w.wave_number == 2 and bots == 1, "Ab Welle 2 kommt ein Bot dazu (Bots: %d)" % bots)
