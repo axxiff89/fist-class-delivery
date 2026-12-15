@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_m2tc6"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_jmigi"]
+
+[sub_resource type="Resource" id="Resource_w6dkc"]
+script = ExtResource("1_m2tc6")
+frame_start = 4
+frame_end = 9
+offset_x = 0
+offset_h = 0
+width = 200
+height = 100
+depth = 40
+
+[resource]
+script = ExtResource("2_jmigi")
+id = &"hilde_super_blankets"
+total_frames = 34
+hitboxes = Array[ExtResource("1_m2tc6")]([SubResource("Resource_w6dkc")])
+invuln_frames = 34
+guard_break = true
+builds_meter = false
+damage = 14
+hitstun = 40
+hitstop = 10
+knockback_x = 4.5
+knockback_h = 6.5
+knockdown = true
+screen_shake = 6
+radial_knockback = true
+cancel_start = 99

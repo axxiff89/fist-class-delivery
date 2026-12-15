@@ -61,6 +61,19 @@ Combo: Angriff mehrmals drücken. Beim vierten Schlag entscheidet die Richtung:
 - Wer im Koop keine Energie mehr hat, bleibt liegen, bis ihm jemand hilft.
   Liegen alle, stehen alle wieder auf (noch kein Game Over).
 
+### Helden
+
+| Held | Stil | Spezial | Spezial + oben (Stufe 3) | Super |
+|------|------|---------|--------------------------|-------|
+| **Oma Hilde**, 82 | schnell, 4er-Handtaschen-Combo, **Stricknadel-Konter** automatisch nach jeder Parade | Elektromobil-Ramme | Handtaschen-Propeller | „Kaffeefahrt“: Zickzack-Raserei, dann Heizdecken |
+| **Bruno**, 47 | langsam und schwer, **greift aus der Distanz**, leichte Treffer unterbrechen seine Schläge nicht, Riesenschwung als Wurf | Bodenstampfer | Zirkus-Katapult | „Die Arie“: trifft alles im Bild |
+| **Dex**, 79 | Allrounder, Kick-Combos mit Reichweite | Wheelie-Dash | Paket-Frisbee (Geschoss) | „Same-Day-Delivery“: Zickzack durch alle Gegner |
+
+Held wählen in der Heldenauswahl mit oben/unten. Die alte Testfigur
+(`test_hero.tres`) gibt es nur noch für die Tests. Neue Felder dafür:
+`FighterData.parry_counter`, `attack_armor`, `grab_reach`, `tagline` und
+`AttackData.move_zigzag`.
+
 ### Gegner
 
 - **Packer:** Grund-Gegner in Gruppen, langsamer, angekündigter Schlag.

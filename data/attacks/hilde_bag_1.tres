@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_g3gxp"]
+[ext_resource type="Resource" path="res://data/attacks/hilde_bag_2.tres" id="2_p3qvx"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_3srgb"]
+
+[sub_resource type="Resource" id="Resource_2hdso"]
+script = ExtResource("1_g3gxp")
+offset_h = 44
+width = 30
+
+[resource]
+script = ExtResource("3_3srgb")
+id = &"hilde_bag_1"
+total_frames = 12
+hitboxes = Array[ExtResource("1_g3gxp")]([SubResource("Resource_2hdso")])
+damage = 4
+hitstun = 15
+hitstop = 3
+knockback_x = 0.8
+move_x = 1.2
+move_frames = 3
+cancel_start = 5
+next = ExtResource("2_p3qvx")

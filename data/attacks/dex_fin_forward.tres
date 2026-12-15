@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_g5xn0"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_uatgi"]
+
+[sub_resource type="Resource" id="Resource_akpt5"]
+script = ExtResource("1_g5xn0")
+frame_start = 6
+frame_end = 9
+offset_x = 28
+offset_h = 30
+width = 44
+height = 24
+depth = 10
+
+[resource]
+script = ExtResource("2_uatgi")
+id = &"dex_fin_forward"
+total_frames = 28
+hitboxes = Array[ExtResource("1_g5xn0")]([SubResource("Resource_akpt5")])
+damage = 10
+hitstun = 30
+hitstop = 8
+knockback_x = 5.5
+knockback_h = 3.5
+knockdown = true
+screen_shake = 3
+move_x = 2.0
+move_frames = 6
+cancel_start = 12

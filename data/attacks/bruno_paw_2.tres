@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_1ys4v"]
+[ext_resource type="Resource" path="res://data/attacks/bruno_fin_forward.tres" id="2_xsa4o"]
+[ext_resource type="Resource" path="res://data/attacks/bruno_fin_down.tres" id="3_wetsy"]
+[ext_resource type="Resource" path="res://data/attacks/bruno_fin_up.tres" id="4_3hlp0"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="5_3oo2i"]
+
+[sub_resource type="Resource" id="Resource_p0wkk"]
+script = ExtResource("1_1ys4v")
+frame_start = 6
+frame_end = 9
+offset_x = 28
+offset_h = 44
+width = 42
+height = 28
+depth = 10
+
+[resource]
+script = ExtResource("5_3oo2i")
+id = &"bruno_paw_2"
+total_frames = 22
+hitboxes = Array[ExtResource("1_1ys4v")]([SubResource("Resource_p0wkk")])
+damage = 8
+hitstun = 22
+hitstop = 6
+knockback_x = 1.5
+move_x = 1.0
+move_frames = 5
+cancel_start = 10
+next = ExtResource("2_xsa4o")
+next_up = ExtResource("4_3hlp0")
+next_down = ExtResource("3_wetsy")

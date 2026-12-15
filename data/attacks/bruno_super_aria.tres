@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_xbpif"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_xlc1c"]
+
+[sub_resource type="Resource" id="Resource_gr1o7"]
+script = ExtResource("1_xbpif")
+frame_start = 30
+frame_end = 36
+offset_x = 0
+offset_h = 0
+width = 1280
+height = 220
+depth = 120
+
+[resource]
+script = ExtResource("2_xlc1c")
+id = &"bruno_super_aria"
+total_frames = 70
+hitboxes = Array[ExtResource("1_xbpif")]([SubResource("Resource_gr1o7")])
+invuln_frames = 70
+guard_break = true
+builds_meter = false
+damage = 22
+hitstun = 40
+hitstop = 12
+knockback_x = 7.0
+knockback_h = 7.0
+knockdown = true
+screen_shake = 8
+radial_knockback = true
+cancel_start = 99

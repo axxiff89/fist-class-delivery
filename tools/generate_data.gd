@@ -183,6 +183,8 @@ func _init() -> void:
 	])
 	_save(hero, "res://data/fighters/test_hero.tres")
 
+	_make_heroes(grab_strike, throw, team_throw)
+
 	var packer := FighterData.new()
 	packer.display_name = "Packer"
 	packer.max_hp = 40
@@ -374,6 +376,247 @@ func _attack(id: StringName, total: int, cancel: int, hitboxes: Array, props: Di
 	for k in props:
 		a.set(k, props[k])
 	return a
+
+
+# --- Die drei Slice-Helden -------------------------------------------------
+
+## Kombo-Kette mit drei Richtungs-Finishern. jabs = Liste von [id, total,
+## cancel, hitbox, props]; die letzten drei Einträge von fins sind vorwärts,
+## oben, unten.
+func _chain(jabs: Array, fins: Array) -> AttackData:
+	var fin_f := _attack(fins[0][0], fins[0][1], fins[0][2], [fins[0][3]], fins[0][4])
+	var fin_u := _attack(fins[1][0], fins[1][1], fins[1][2], [fins[1][3]], fins[1][4])
+	var fin_d := _attack(fins[2][0], fins[2][1], fins[2][2], [fins[2][3]], fins[2][4])
+	for f in [fin_f, fin_u, fin_d]:
+		_save(f, "res://data/attacks/%s.tres" % f.id)
+	var next: AttackData = null
+	for i in range(jabs.size() - 1, -1, -1):
+		var j: Array = jabs[i]
+		var props: Dictionary = j[4].duplicate()
+		if next == null:
+			props["next"] = fin_f
+			props["next_up"] = fin_u
+			props["next_down"] = fin_d
+		else:
+			props["next"] = next
+		var a := _attack(j[0], j[1], j[2], [j[3]], props)
+		_save(a, "res://data/attacks/%s.tres" % a.id)
+		next = a
+	return next
+
+
+func _save_attack(a: AttackData) -> AttackData:
+	_save(a, "res://data/attacks/%s.tres" % a.id)
+	return a
+
+
+func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: AttackData) -> void:
+	# Oma Hilde, 82: schnell und technisch. Handtaschen-Combos,
+	# Stricknadel-Konter nach jeder Parade, Elektromobil-Ramme.
+	var light := {"hitstop": 3, "hitstun": 15, "knockback_x": 0.8, "move_x": 1.2, "move_frames": 3}
+	var hilde := FighterData.new()
+	hilde.display_name = "Oma Hilde"
+	hilde.tagline = "Schnell und technisch"
+	hilde.look = &"hilde"
+	hilde.max_hp = 90
+	hilde.walk_speed_x = 2.5
+	hilde.walk_speed_y = 1.5
+	hilde.air_speed_x = 2.6
+	hilde.jump_velocity = 7.2
+	hilde.gravity = 0.44
+	hilde.body_width = 24
+	hilde.body_height = 80
+	hilde.body_depth = 5
+	hilde.color = Color("d07fa0")
+	hilde.combo_start = _chain([
+		[&"hilde_bag_1", 12, 5, _hb(3, 5, 20, 44, 30, 18, 8), light.merged({"damage": 4})],
+		[&"hilde_bag_2", 12, 5, _hb(3, 5, 20, 40, 30, 18, 8), light.merged({"damage": 4})],
+		[&"hilde_bag_3", 13, 5, _hb(3, 5, 22, 44, 32, 18, 8), light.merged({"damage": 4})],
+		[&"hilde_bag_4", 16, 7, _hb(4, 6, 22, 36, 36, 26, 8), light.merged({"damage": 5, "knockback_x": 1.2})],
+	], [
+		[&"hilde_fin_forward", 28, 12, _hb(6, 9, 24, 30, 40, 26, 10),
+			{"damage": 10, "hitstop": 8, "hitstun": 30, "knockback_x": 5.5, "knockback_h": 3.5,
+			"knockdown": true, "screen_shake": 3, "move_x": 2.0, "move_frames": 6}],
+		[&"hilde_fin_up", 26, 12, _hb(5, 8, 14, 40, 30, 44, 10),
+			{"damage": 8, "hitstop": 6, "hitstun": 30, "knockback_x": 0.5, "knockback_h": 8.5,
+			"knockdown": true, "screen_shake": 2}],
+		[&"hilde_fin_down", 30, 14, _hb(6, 9, 22, 4, 40, 30, 10),
+			{"damage": 11, "hitstop": 8, "hitstun": 30, "knockback_x": 1.5, "knockback_h": -6.0,
+			"knockdown": true, "screen_shake": 4}],
+	])
+	hilde.air_attack = _save_attack(_attack(&"hilde_cane_kick", 24, 99, [_hb(4, 15, 22, 16, 34, 24, 10)],
+		{"damage": 6, "hitstop": 5, "hitstun": 20, "knockback_x": 2.5, "knockback_h": 2.5, "is_air": true}))
+	hilde.special = _save_attack(_attack(&"hilde_scooter_ram", 40, 99, [_hb(6, 30, 20, 10, 44, 50, 12)],
+		{"damage": 12, "hitstop": 6, "hitstun": 30, "knockback_x": 4.5, "knockback_h": 3.5,
+		"knockdown": true, "screen_shake": 3, "energy_cost": 34, "invuln_frames": 10,
+		"guard_break": true, "move_x": 6.0, "move_frames": 30}))
+	var hilde_up := _save_attack(_attack(&"hilde_bag_propeller", 34, 99, [_hb(5, 12, 0, 30, 70, 60, 12)],
+		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 1.0, "knockback_h": 8.5,
+		"knockdown": true, "screen_shake": 3, "energy_cost": 30, "invuln_frames": 12,
+		"radial_knockback": true, "guard_break": true}))
+	hilde.parry_counter = _save_attack(_attack(&"hilde_needle_counter", 20, 99, [_hb(2, 6, 22, 40, 42, 26, 10)],
+		{"damage": 14, "hitstop": 10, "hitstun": 30, "knockback_x": 5.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 3, "invuln_frames": 12, "guard_break": true}))
+	var blankets := _save_attack(_attack(&"hilde_super_blankets", 34, 99, [_hb(4, 9, 0, 0, 200, 100, 40)],
+		{"damage": 14, "hitstop": 10, "hitstun": 40, "knockback_x": 4.5, "knockback_h": 6.5,
+		"knockdown": true, "screen_shake": 6, "invuln_frames": 34, "builds_meter": false,
+		"radial_knockback": true, "guard_break": true}))
+	hilde.super_attack = _save_attack(_attack(&"hilde_super_coffee_trip", 70, 99, [_hb(4, 64, 14, 0, 56, 80, 22)],
+		{"damage": 3, "hitstop": 2, "hitstun": 50, "knockback_x": 3.0, "screen_shake": 1,
+		"move_x": 6.5, "move_frames": 64, "move_zigzag": 2.5, "zigzag_period": 12,
+		"rehit_interval": 6, "invuln_frames": 70, "builds_meter": false, "auto_next": blankets,
+		"guard_break": true}))
+	_hero_common(hilde, grab_strike, throw, team_throw)
+	hilde.level_ups.assign([
+		_level_up(2, "+20 Lebensenergie", 20, null, 0),
+		_level_up(3, "Neuer Move: Handtaschen-Propeller (Spezial + oben)", 0, hilde_up, 0),
+		_level_up(4, "Zweites Segment der Super-Leiste", 0, null, 2),
+	])
+	hilde.costumes.assign([
+		_costume(&"rallye", "Rallye-Overall", 60, Color("d9453a")),
+		_costume(&"sonntag", "Sonntagsstaat", 120, Color("e3c86a")),
+	])
+	_save(hilde, "res://data/fighters/hero_hilde.tres")
+
+	# Bruno, 47: Zirkusgorilla in Strickjacke. Langsam, schwer, greift aus der
+	# Distanz, Rüstung während seiner Schläge.
+	var heavy := {"hitstop": 6, "hitstun": 22, "knockback_x": 1.5, "move_x": 1.0, "move_frames": 5}
+	var bruno := FighterData.new()
+	bruno.display_name = "Bruno"
+	bruno.tagline = "Packt aus der Distanz"
+	bruno.look = &"bruno"
+	bruno.max_hp = 140
+	bruno.walk_speed_x = 1.6
+	bruno.walk_speed_y = 1.0
+	bruno.air_speed_x = 1.8
+	bruno.jump_velocity = 6.4
+	bruno.gravity = 0.46
+	bruno.body_width = 40
+	bruno.body_height = 96
+	bruno.body_depth = 8
+	bruno.color = Color("6b5446")
+	bruno.attack_armor = 10
+	bruno.grab_reach = 30
+	bruno.dodge_speed = 3.2
+	bruno.combo_start = _chain([
+		[&"bruno_paw_1", 20, 9, _hb(5, 8, 28, 48, 40, 26, 10), heavy.merged({"damage": 7})],
+		[&"bruno_paw_2", 22, 10, _hb(6, 9, 28, 44, 42, 28, 10), heavy.merged({"damage": 8})],
+	], [
+		[&"bruno_fin_forward", 34, 14, _hb(8, 12, 30, 30, 48, 36, 12),
+			{"damage": 14, "hitstop": 10, "hitstun": 30, "knockback_x": 6.5, "knockback_h": 4.0,
+			"knockdown": true, "screen_shake": 5, "move_x": 1.5, "move_frames": 8}],
+		[&"bruno_fin_up", 32, 14, _hb(7, 11, 20, 40, 40, 56, 12),
+			{"damage": 12, "hitstop": 8, "hitstun": 30, "knockback_x": 0.5, "knockback_h": 9.0,
+			"knockdown": true, "screen_shake": 4}],
+		[&"bruno_fin_down", 36, 16, _hb(9, 13, 26, 0, 50, 34, 12),
+			{"damage": 14, "hitstop": 10, "hitstun": 30, "knockback_x": 1.5, "knockback_h": -6.5,
+			"knockdown": true, "screen_shake": 6}],
+	])
+	bruno.air_attack = _save_attack(_attack(&"bruno_belly_flop", 30, 99, [_hb(6, 22, 0, 0, 56, 32, 14)],
+		{"damage": 10, "hitstop": 7, "hitstun": 24, "knockback_x": 2.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 4, "radial_knockback": true, "is_air": true}))
+	bruno.special = _save_attack(_attack(&"bruno_ground_stomp", 40, 99, [_hb(14, 18, 0, 0, 150, 26, 32)],
+		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 5.0,
+		"knockdown": true, "screen_shake": 6, "energy_cost": 34, "invuln_frames": 14,
+		"radial_knockback": true, "guard_break": true}))
+	var bruno_up := _save_attack(_attack(&"bruno_circus_catapult", 36, 99, [_hb(8, 12, 24, 30, 44, 74, 12)],
+		{"damage": 14, "hitstop": 8, "hitstun": 30, "knockback_x": 0.8, "knockback_h": 10.0,
+		"knockdown": true, "screen_shake": 4, "energy_cost": 30, "invuln_frames": 10, "guard_break": true}))
+	bruno.super_attack = _save_attack(_attack(&"bruno_super_aria", 70, 99, [_hb(30, 36, 0, 0, 1280, 220, 120)],
+		{"damage": 22, "hitstop": 12, "hitstun": 40, "knockback_x": 7.0, "knockback_h": 7.0,
+		"knockdown": true, "screen_shake": 8, "invuln_frames": 70, "builds_meter": false,
+		"radial_knockback": true, "guard_break": true}))
+	_hero_common(bruno, grab_strike, throw, team_throw)
+	bruno.grab_strike = _save_attack(_attack(&"bruno_bear_hug", 18, 99, [],
+		{"damage": 6, "hitstop": 5, "hitstun": 0, "knockback_x": 0.0}))
+	bruno.throw_attack = _save_attack(_attack(&"bruno_giant_swing", 24, 99, [],
+		{"damage": 16, "hitstop": 8, "hitstun": 30, "knockback_x": 7.5, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 5, "guard_break": true}))
+	bruno.level_ups.assign([
+		_level_up(2, "+30 Lebensenergie", 30, null, 0),
+		_level_up(3, "Neuer Move: Zirkus-Katapult (Spezial + oben)", 0, bruno_up, 0),
+		_level_up(4, "Zweites Segment der Super-Leiste", 0, null, 2),
+	])
+	bruno.costumes.assign([
+		_costume(&"frack", "Zirkusfrack", 60, Color("8a2a3a")),
+		_costume(&"smoking", "Opern-Smoking", 120, Color("2a2a3a")),
+	])
+	_save(bruno, "res://data/fighters/hero_bruno.tres")
+
+	# Dex "Dash" Dorado, 79: Fahrradkurier, Allrounder. Kick-Combos mit
+	# Reichweite, Wheelie-Dash, Pakete als Frisbee.
+	var kick := {"hitstop": 3, "hitstun": 16, "knockback_x": 0.9, "move_x": 1.0, "move_frames": 3}
+	var dex := FighterData.new()
+	dex.display_name = "Dex"
+	dex.tagline = "Allrounder mit Reichweite"
+	dex.look = &"dex"
+	dex.max_hp = 100
+	dex.walk_speed_x = 2.2
+	dex.walk_speed_y = 1.4
+	dex.air_speed_x = 2.6
+	dex.jump_velocity = 7.6
+	dex.gravity = 0.42
+	dex.body_width = 26
+	dex.body_height = 88
+	dex.body_depth = 5
+	dex.color = Color("2f9d8f")
+	dex.combo_start = _chain([
+		[&"dex_kick_1", 14, 6, _hb(3, 5, 26, 30, 38, 16, 8), kick.merged({"damage": 4})],
+		[&"dex_kick_2", 14, 6, _hb(3, 5, 26, 44, 38, 16, 8), kick.merged({"damage": 4})],
+		[&"dex_kick_3", 16, 7, _hb(4, 6, 28, 36, 40, 20, 8), kick.merged({"damage": 5})],
+	], [
+		[&"dex_fin_forward", 28, 12, _hb(6, 9, 28, 30, 44, 24, 10),
+			{"damage": 10, "hitstop": 8, "hitstun": 30, "knockback_x": 5.5, "knockback_h": 3.5,
+			"knockdown": true, "screen_shake": 3, "move_x": 2.0, "move_frames": 6}],
+		[&"dex_fin_up", 26, 12, _hb(5, 8, 18, 40, 32, 48, 10),
+			{"damage": 8, "hitstop": 6, "hitstun": 30, "knockback_x": 0.5, "knockback_h": 8.0,
+			"knockdown": true, "screen_shake": 2}],
+		[&"dex_fin_down", 30, 14, _hb(6, 9, 24, 4, 44, 30, 10),
+			{"damage": 11, "hitstop": 8, "hitstun": 30, "knockback_x": 1.5, "knockback_h": -6.0,
+			"knockdown": true, "screen_shake": 4}],
+	])
+	dex.air_attack = _save_attack(_attack(&"dex_flying_kick", 28, 99, [_hb(4, 18, 22, 12, 36, 26, 10)],
+		{"damage": 7, "hitstop": 5, "hitstun": 20, "knockback_x": 3.0, "knockback_h": 2.5, "is_air": true}))
+	dex.special = _save_attack(_attack(&"dex_wheelie_dash", 34, 99, [_hb(4, 24, 18, 20, 38, 52, 12)],
+		{"damage": 10, "hitstop": 6, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 3, "energy_cost": 28, "invuln_frames": 8,
+		"guard_break": true, "move_x": 7.0, "move_frames": 24}))
+	var frisbee_hit := _save_attack(_attack(&"dex_frisbee_hit", 1, 99, [],
+		{"damage": 10, "hitstop": 6, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 2}))
+	var frisbee := _save_attack(_attack(&"dex_parcel_frisbee", 26, 99, [],
+		{"energy_cost": 20, "projectile_frame": 9, "projectile_impact": frisbee_hit,
+		"projectile_reflectable": false, "projectile_offset_x": 22, "projectile_offset_h": 52,
+		"projectile_vx": 7.0, "projectile_vh": 0.0, "projectile_gravity": 0.0, "projectile_size": 14}))
+	var signature := _save_attack(_attack(&"dex_super_signature", 30, 99, [_hb(4, 9, 0, 0, 160, 100, 40)],
+		{"damage": 12, "hitstop": 10, "hitstun": 40, "knockback_x": 4.5, "knockback_h": 6.0,
+		"knockdown": true, "screen_shake": 5, "invuln_frames": 30, "builds_meter": false,
+		"radial_knockback": true, "guard_break": true}))
+	dex.super_attack = _save_attack(_attack(&"dex_super_same_day", 80, 99, [_hb(4, 72, 10, 0, 50, 80, 26)],
+		{"damage": 3, "hitstop": 2, "hitstun": 50, "knockback_x": 3.0, "screen_shake": 1,
+		"move_x": 8.0, "move_frames": 72, "move_zigzag": 3.5, "zigzag_period": 8,
+		"rehit_interval": 5, "invuln_frames": 80, "builds_meter": false, "auto_next": signature,
+		"guard_break": true}))
+	_hero_common(dex, grab_strike, throw, team_throw)
+	dex.level_ups.assign([
+		_level_up(2, "+20 Lebensenergie", 20, null, 0),
+		_level_up(3, "Neuer Move: Paket-Frisbee (Spezial + oben)", 0, frisbee, 0),
+		_level_up(4, "Zweites Segment der Super-Leiste", 0, null, 2),
+	])
+	dex.costumes.assign([
+		_costume(&"monat", "Mitarbeiter des Monats", 60, Color("e0a82e")),
+		_costume(&"nacht", "Nachtkurier", 120, Color("2c3e6a")),
+	])
+	_save(dex, "res://data/fighters/hero_dex.tres")
+
+
+func _hero_common(d: FighterData, grab_strike: AttackData, throw: AttackData, team_throw: AttackData) -> void:
+	d.can_dodge = true
+	d.can_grab = true
+	d.grab_strike = grab_strike
+	d.throw_attack = throw
+	d.can_coop = true
+	d.team_throw_attack = team_throw
 
 
 func _level_up(level: int, text: String, hp: int, sp: AttackData, segments: int) -> LevelUpData:

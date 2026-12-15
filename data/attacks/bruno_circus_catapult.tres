@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_o5cil"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_6jetv"]
+
+[sub_resource type="Resource" id="Resource_k70f4"]
+script = ExtResource("1_o5cil")
+frame_start = 8
+frame_end = 12
+offset_x = 24
+offset_h = 30
+width = 44
+height = 74
+depth = 12
+
+[resource]
+script = ExtResource("2_6jetv")
+id = &"bruno_circus_catapult"
+total_frames = 36
+hitboxes = Array[ExtResource("1_o5cil")]([SubResource("Resource_k70f4")])
+energy_cost = 30
+invuln_frames = 10
+guard_break = true
+damage = 14
+hitstun = 30
+hitstop = 8
+knockback_x = 0.8
+knockback_h = 10.0
+knockdown = true
+screen_shake = 4
+cancel_start = 99

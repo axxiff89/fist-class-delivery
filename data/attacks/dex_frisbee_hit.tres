@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_ys3sw"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_ou71o"]
+
+[resource]
+script = ExtResource("2_ou71o")
+id = &"dex_frisbee_hit"
+total_frames = 1
+damage = 10
+hitstun = 30
+hitstop = 6
+knockback_x = 3.0
+knockback_h = 3.0
+knockdown = true
+screen_shake = 2
+cancel_start = 99

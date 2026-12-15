@@ -335,7 +335,8 @@ func _step_projectiles() -> void:
 		if p.h <= 0 and p.vh <= 0:
 			p.alive = false
 			events.append({"type": "burst", "x": p.x, "y": p.y, "h": 0})
-		elif p.x < -ENEMY_MARGIN or p.x > LEVEL_W + ENEMY_MARGIN:
+		elif p.x < maxi(-ENEMY_MARGIN, camera_x - 160 * FP) \
+				or p.x > mini(level_w + ENEMY_MARGIN, camera_x + VIEW_W + 160 * FP):
 			p.alive = false
 
 
@@ -370,8 +371,9 @@ func _resolve_projectiles() -> void:
 					dir = -t.facing
 				t.take_hit(t, p.impact, dir)
 				p.alive = false
-				var credit := fighter_by_id(p.reflector_id) if p.reflected else null
-				if credit != null:
+				# Gutschrift: wer zurückgeschlagen hat, sonst der Werfer (nur Spieler)
+				var credit := fighter_by_id(p.reflector_id if p.reflected else p.owner_id)
+				if credit != null and credit.team == 0 and credit.team == p.team:
 					register_hit(credit, t, p.impact)
 				else:
 					events.append({"type": "hit", "x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
@@ -512,7 +514,7 @@ func find_grab_target(f: Fighter, dir: int) -> Fighter:
 			continue
 		var gap := (t.x - f.x) * dir - (f.data.body_width + t.data.body_width) * FP / 2
 		var reach := (t.x - f.x) * dir
-		if reach > 0 and gap <= GRAB_GAP * FP:
+		if reach > 0 and gap <= (GRAB_GAP + f.data.grab_reach) * FP:
 			return t
 	return null
 

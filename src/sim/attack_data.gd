@@ -47,6 +47,10 @@ extends Resource
 @export var move_start: int = 0
 ## Wie viele Frames ab Start der Vorwärtsschritt dauert.
 @export var move_frames: int = 0
+## Zickzack in die Tiefe während der Bewegung (px/Tick, 0 = aus).
+@export var move_zigzag: float = 0.0
+## Frames je Zickzack-Richtung.
+@export var zigzag_period: int = 12
 
 @export_group("Geschoss")
 ## In diesem Frame wird ein Geschoss erzeugt (-1 = keins).

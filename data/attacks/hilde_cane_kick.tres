@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_f0fc3"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_e5w7w"]
+
+[sub_resource type="Resource" id="Resource_3kaeg"]
+script = ExtResource("1_f0fc3")
+frame_start = 4
+frame_end = 15
+offset_x = 22
+offset_h = 16
+width = 34
+height = 24
+depth = 10
+
+[resource]
+script = ExtResource("2_e5w7w")
+id = &"hilde_cane_kick"
+total_frames = 24
+hitboxes = Array[ExtResource("1_f0fc3")]([SubResource("Resource_3kaeg")])
+is_air = true
+damage = 6
+hitstun = 20
+hitstop = 5
+knockback_x = 2.5
+knockback_h = 2.5
+cancel_start = 99

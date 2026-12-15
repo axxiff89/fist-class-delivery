@@ -5,7 +5,11 @@ extends Node2D
 ## Alles hier ist Darstellung oder Geräte-Eingabe, nichts davon beeinflusst
 ## das Ergebnis der Simulation außer den InputBits.
 
-const HERO: FighterData = preload("res://data/fighters/test_hero.tres")
+const HEROES: Array[FighterData] = [
+	preload("res://data/fighters/hero_hilde.tres"),
+	preload("res://data/fighters/hero_bruno.tres"),
+	preload("res://data/fighters/hero_dex.tres"),
+]
 const PACKER: FighterData = preload("res://data/fighters/packer.tres")
 const BOT: FighterData = preload("res://data/fighters/service_bot.tres")
 const DRONE: FighterData = preload("res://data/fighters/delivery_drone.tres")
@@ -50,7 +54,7 @@ func _ready() -> void:
 	_apply_fullscreen()
 	menus = Menus.new()
 	menus.progress = progress
-	menus.hero = HERO
+	menus.heroes = HEROES
 	add_child(menus)
 	menus.action.connect(_on_menu)
 	_go_title()
@@ -176,9 +180,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _join(slot: int) -> void:
-	heroes[slot] = HERO
-	world.add_player(slot, progress.build_hero(HERO, slot_costume[slot]))
-	hud.levels[slot] = progress.level_of(HERO)
+	if heroes[slot] == null:
+		heroes[slot] = HEROES[slot % HEROES.size()]
+	var base: FighterData = heroes[slot]
+	world.add_player(slot, progress.build_hero(base, slot_costume[slot]))
+	hud.levels[slot] = progress.level_of(base)
 
 
 ## Level geschafft: Erfahrung und Trinkgeld verbuchen, Ergebnis zeigen.
@@ -207,7 +213,9 @@ func _go_title() -> void:
 
 func _start_game() -> void:
 	for slot in World.MAX_PLAYERS:
-		slot_costume[slot] = menus.lobby_costume(slot) if menus.lobby_slots[slot] != null else &"?"
+		var chosen: bool = menus.lobby_slots[slot] != null
+		slot_costume[slot] = menus.lobby_costume(slot) if chosen else &"?"
+		heroes[slot] = menus.lobby_hero(slot) if chosen else null
 	_reset()
 	screen = Screen.PLAYING
 	menus.hide_all()
@@ -241,13 +249,14 @@ func _on_menu(act: String) -> void:
 		"back", "to_title":
 			_go_title()
 		"costume":
-			var id := StringName(parts[1])
-			if not progress.owns_costume(HERO, id):
-				progress.buy_costume(HERO, id)
-			elif progress.selected_costume.get(Progress.hero_key(HERO), &"") == id:
-				progress.select_costume(HERO, &"")
+			var hero: FighterData = HEROES[int(parts[1])]
+			var id := StringName(parts[2])
+			if not progress.owns_costume(hero, id):
+				progress.buy_costume(hero, id)
+			elif progress.selected_costume.get(Progress.hero_key(hero), &"") == id:
+				progress.select_costume(hero, &"")
 			else:
-				progress.select_costume(HERO, id)
+				progress.select_costume(hero, id)
 			progress.save()
 			menus.show_shop()
 		"modifier":
