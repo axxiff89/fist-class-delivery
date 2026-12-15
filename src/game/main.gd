@@ -31,6 +31,7 @@ var _results_shown := false
 enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS }
 var screen: Screen = Screen.TITLE
 var menus: Menus
+var audio: GameAudio
 ## Kostüm je Slot aus der Heldenauswahl (&"?" = das im Laden gewählte).
 var slot_costume: Array[StringName] = [&"?", &"?", &"?", &"?"]
 var views: Dictionary = {}  # Fighter.id -> FighterView
@@ -52,11 +53,15 @@ var _shake_offset := Vector2.ZERO
 func _ready() -> void:
 	I18n.setup(progress.language)
 	_apply_fullscreen()
+	audio = GameAudio.new()
+	add_child(audio)
+	audio.set_volumes(progress.music_volume, progress.sfx_volume)
 	menus = Menus.new()
 	menus.progress = progress
 	menus.heroes = HEROES
 	add_child(menus)
 	menus.action.connect(_on_menu)
+	menus.ui_sound.connect(func(s: StringName): audio.play(s))
 	_go_title()
 
 
@@ -69,6 +74,8 @@ func _reset() -> void:
 	world.load_level(LEVEL)
 	_results_shown = false
 	hud.results.clear()
+	if audio != null:
+		audio.reset()
 	for v in views.values():
 		v.queue_free()
 	views.clear()
@@ -89,6 +96,8 @@ func _reset() -> void:
 
 func _physics_process(_delta: float) -> void:
 	hud.visible = screen in [Screen.PLAYING, Screen.PAUSED, Screen.RESULTS]
+	audio.play_music(_music_track())
+	audio.duck(screen == Screen.PAUSED)
 	match screen:
 		Screen.LOBBY:
 			if menus.lobby_tick(router):
@@ -107,6 +116,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	step_once = false
 	world.tick(router.read_all())
+	audio.observe(world)
 	for e in world.events:
 		if e.type == "hit":
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.strength)
@@ -221,8 +231,15 @@ func _start_game() -> void:
 	menus.hide_all()
 
 
+func _music_track() -> StringName:
+	if screen in [Screen.PLAYING, Screen.PAUSED]:
+		return &"boss" if world.boss != null and world.boss.is_alive() else &"level"
+	return &"menu"
+
+
 func _pause(on: bool) -> void:
 	if on and screen == Screen.PLAYING:
+		audio.play(&"pause")
 		screen = Screen.PAUSED
 		menus.show_pause()
 	elif not on and screen == Screen.PAUSED:
@@ -271,12 +288,20 @@ func _on_menu(act: String) -> void:
 			progress.language = "en" if TranslationServer.get_locale().begins_with("de") else "de"
 			I18n.setup(progress.language)
 			progress.save()
-			menus.show_options()
+			menus.show_options("language")
 		"fullscreen":
 			progress.fullscreen = not progress.fullscreen
 			_apply_fullscreen()
 			progress.save()
-			menus.show_options()
+			menus.show_options("fullscreen")
+		"music_volume", "sfx_volume":
+			if parts[0] == "music_volume":
+				progress.music_volume = Progress.next_volume(progress.music_volume)
+			else:
+				progress.sfx_volume = Progress.next_volume(progress.sfx_volume)
+			audio.set_volumes(progress.music_volume, progress.sfx_volume)
+			progress.save()
+			menus.show_options(parts[0])
 		"resume":
 			_pause(false)
 		"restart":

@@ -178,6 +178,23 @@ godot --headless --path . --script res://tools/generate_data.gd
 - Später kann ein von Hand gezeichnetes Sheet (z. B. aus Aseprite) dieselbe
   JSON-Tabelle nutzen, der Rest bleibt gleich.
 
+## Sound
+
+Alles Platzhalter im Chiptune-Stil, berechnet aus Wellenformen (keine fremden
+Samples): 27 Effekte und drei Musikschleifen (Menü, Level, Boss).
+
+```sh
+python3 tools/sounds/make_sounds.py      # braucht numpy
+```
+
+- Schreibt `assets/sounds/<name>.wav`. Echte Sounds können die Dateien später
+  unter denselben Namen ersetzen.
+- `src/game/game_audio.gd` hört nur zu: Ereignisse der Simulation (Treffer,
+  Parade, K.o., Trinkgeld, Boss ...) und Zustandswechsel der Figuren (Sprung,
+  Schlag, Landung, Ausweichen) werden zu Sounds. Die Simulation bleibt
+  unberührt. Musik wechselt je nach Bildschirm und Boss.
+- Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
+
 ## Tests
 
 ```sh
