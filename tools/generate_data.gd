@@ -513,15 +513,17 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	bruno.display_name = "Bruno"
 	bruno.tagline = "Packt aus der Distanz"
 	bruno.look = &"bruno"
-	bruno.max_hp = 140
-	bruno.walk_speed_x = 1.6
-	bruno.walk_speed_y = 1.0
+	bruno.max_hp = 175
+	# Dickes Fell: Pakete, Kisten und Maschinen machen ihm weniger aus
+	bruno.hazard_damage_percent = 65
+	bruno.walk_speed_x = 1.8
+	bruno.walk_speed_y = 1.15
 	bruno.air_speed_x = 1.8
 	bruno.jump_velocity = 6.4
 	bruno.gravity = 0.46
-	bruno.body_width = 40
+	bruno.body_width = 34
 	bruno.body_height = 96
-	bruno.body_depth = 8
+	bruno.body_depth = 6
 	bruno.color = Color("6b5446")
 	bruno.attack_armor = 10
 	bruno.grab_reach = 30
@@ -542,7 +544,9 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	])
 	bruno.air_attack = _save_attack(_attack(&"bruno_belly_flop", 30, 99, [_hb(6, 22, 0, 0, 56, 32, 14)],
 		{"damage": 10, "hitstop": 7, "hitstun": 24, "knockback_x": 2.0, "knockback_h": 3.0,
-		"knockdown": true, "screen_shake": 4, "radial_knockback": true, "is_air": true}))
+		"knockdown": true, "screen_shake": 4, "radial_knockback": true, "is_air": true,
+		# kommt von oben über die Gabeln von Fritz' Stapler
+		"guard_break": true}))
 	bruno.special = _save_attack(_attack(&"bruno_ground_stomp", 40, 99, [_hb(14, 18, 0, 0, 150, 26, 32)],
 		{"damage": 12, "hitstop": 7, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 5.0,
 		"knockdown": true, "screen_shake": 6, "energy_cost": 34, "invuln_frames": 14,

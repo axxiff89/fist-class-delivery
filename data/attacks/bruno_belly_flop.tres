@@ -19,6 +19,7 @@ id = &"bruno_belly_flop"
 total_frames = 30
 hitboxes = Array[ExtResource("1_rwuee")]([SubResource("Resource_3woc5")])
 is_air = true
+guard_break = true
 damage = 10
 hitstun = 24
 hitstop = 7

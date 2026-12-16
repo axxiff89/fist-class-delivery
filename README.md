@@ -283,6 +283,7 @@ kurzen Standbild (4 Frames, bei Fritz 8).
 ```sh
 godot --headless --path . --script res://tools/playtest/run_playtest.gd
 godot --headless --path . --script res://tools/playtest/run_playtest.gd -- 0 v   # nur Hilde, mit Boss-Verlauf
+godot --headless --path . --script res://tools/playtest/run_playtest.gd -- 1 x 10  # Bruno, 10 Seeds
 ```
 
 `PlaytestBot` (tools/playtest/playtest_bot.gd) spielt einen Helden wie ein

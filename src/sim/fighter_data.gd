@@ -98,6 +98,9 @@ extends Resource
 @export var heavy: bool = false
 ## Nimmt nur so viel Prozent des Schadens (Fritz zu Fuß in Rage).
 @export_range(10, 100) var damage_percent: int = 100
+## Schaden durch Wurfgeschosse und Maschinen (Pakete, Kisten, Sortierarm)
+## in Prozent. Bruno hat ein dickes Fell.
+@export_range(10, 100) var hazard_damage_percent: int = 100
 ## Aussehen für die Platzhalter-Grafik (z. B. &"forklift", &"shelf").
 @export var look: StringName = &""
 ## Blockt Treffer von vorne (Schild), solange er steht oder läuft.
