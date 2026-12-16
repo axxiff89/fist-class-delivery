@@ -415,7 +415,8 @@ func _resolve_projectiles() -> void:
 					register_hit(credit, t, p.impact)
 				else:
 					events.append({"type": "hit", "x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP / 2,
-						"strength": p.impact.hitstop, "shake": p.impact.screen_shake, "attacker": 0, "target": t.id})
+						"strength": p.impact.hitstop, "shake": p.impact.screen_shake, "attacker": 0, "target": t.id,
+						"damage": t.last_damage, "dir": dir, "ko": t.hp == 0, "heavy": true, "team": t.team})
 				break
 	var i := projectiles.size() - 1
 	while i >= 0:
@@ -458,6 +459,8 @@ func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
 		"strength": atk.hitstop,
 		"shake": atk.screen_shake,
 		"attacker": a.id, "target": t.id,
+		"damage": t.last_damage, "dir": 1 if t.x >= a.x else -1, "ko": t.hp == 0,
+		"heavy": atk.knockdown or atk.knockback_h > 0.0, "team": t.team,
 	})
 
 

@@ -1,8 +1,24 @@
 class_name EffectsView
 extends Node2D
-## Kurze Trefferfunken. Reine Darstellung, kein Spielzustand.
+## Trefferfunken, Splitter, Staub, Styroporflocken und Schadenszahlen.
+## Reine Darstellung, kein Spielzustand (eigener Zufall, nicht der der
+## Simulation).
+
+const GRAVITY := 0.22
+const NUMBER_LIFE := 42
+## Treffer auf dasselbe Ziel innerhalb dieser Zeit zählen in eine Zahl.
+const NUMBER_MERGE := 24
+const PEANUT := Color("f4efe1")
+const DUST := Color("c9c2b8")
 
 var _sparks: Array[Dictionary] = []
+## pos, vel, life, max_life, color, size, floor (y), kind
+var _particles: Array[Dictionary] = []
+var _numbers: Array[Dictionary] = []
+## Tempolinien hinter schweren Treffern
+var _streaks: Array[Dictionary] = []
+var show_numbers: bool = true
+var _rng := RandomNumberGenerator.new()
 
 
 var _parries: Array[Dictionary] = []
@@ -16,7 +32,57 @@ func add_hit(pos: Vector2, strength: int) -> void:
 	_sparks.append({"pos": pos, "t": 0, "size": 6 + strength * 2})
 
 
+## Ein Treffer mit allem Drum und Dran. dir = Schlagrichtung (-1/1),
+## floor_y = Bodenhöhe des Ziels (dort prallen Splitter ab).
+func add_impact(pos: Vector2, dir: int, strength: int, heavy: bool, ko: bool, color: Color, floor_y: float) -> void:
+	add_hit(pos, strength)
+	var n := 2 + strength / 3 + (3 if heavy else 0)
+	for i in n:
+		var c := Color("fff3a0") if i % 3 == 0 else (color.lightened(0.2) if i % 3 == 1 else Color.WHITE)
+		_particles.append({"pos": pos, "vel": Vector2(dir * _rng.randf_range(0.6, 2.4 + strength * 0.12)
+				+ _rng.randf_range(-0.6, 0.6), _rng.randf_range(-2.8, -0.6)),
+				"life": 0, "max_life": _rng.randi_range(16, 26), "color": c, "size": 2,
+				"floor": floor_y, "kind": "chip"})
+	if heavy and dir != 0:
+		_streaks.append({"pos": pos, "dir": dir, "t": 0})
+	if ko:
+		# Styroporflocken aus dem ZACK!-Paketlager
+		for i in 12:
+			var a := _rng.randf_range(-PI * 0.9, -PI * 0.1)
+			var speed := _rng.randf_range(1.0, 3.2)
+			_particles.append({"pos": pos, "vel": Vector2(cos(a) * speed + dir * 0.8, sin(a) * speed),
+					"life": 0, "max_life": _rng.randi_range(40, 60), "color": PEANUT, "size": 3,
+					"floor": floor_y, "kind": "peanut"})
+
+
+## Staubwolke am Boden (Aufprall, schwere Landung).
+func add_dust(feet: Vector2, amount: int) -> void:
+	for i in amount * 2:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		_particles.append({"pos": feet + Vector2(side * _rng.randf_range(2, 10), -1),
+				"vel": Vector2(side * _rng.randf_range(0.4, 1.4), _rng.randf_range(-0.5, -0.1)),
+				"life": 0, "max_life": _rng.randi_range(14, 22), "color": DUST, "size": 3,
+				"floor": feet.y, "kind": "dust"})
+
+
+## Schadenszahl. Schnelle Folgetreffer auf dasselbe Ziel werden addiert.
+func add_number(pos: Vector2, value: int, color: Color, target: int) -> void:
+	if not show_numbers:
+		return
+	for n in _numbers:
+		if n.target == target and n.t < NUMBER_MERGE:
+			n.value += value
+			n.t = 0
+			n.pos = pos
+			n.color = color
+			return
+	_numbers.append({"pos": pos, "value": value, "color": color, "target": target, "t": 0})
+
+
 func clear() -> void:
+	_particles.clear()
+	_numbers.clear()
+	_streaks.clear()
 	_sparks.clear()
 	_parries.clear()
 	_labels.clear()
@@ -62,6 +128,29 @@ func advance() -> void:
 		l.t += 1
 	if flash > 0:
 		flash -= 1
+	for p in _particles:
+		p.life += 1
+		var v: Vector2 = p.vel
+		match p.kind:
+			"dust":
+				v *= 0.9
+			"peanut":
+				v.y += GRAVITY * 0.5
+				v.x *= 0.98
+			_:
+				v.y += GRAVITY
+		p.pos += v
+		if p.pos.y > p.floor and v.y > 0:
+			p.pos.y = p.floor
+			v = Vector2(v.x * 0.5, -v.y * 0.35) if p.kind != "dust" else v
+		p.vel = v
+	_particles = _particles.filter(func(p): return p.life < p.max_life)
+	for n in _numbers:
+		n.t += 1
+	_numbers = _numbers.filter(func(n): return n.t < NUMBER_LIFE)
+	for st in _streaks:
+		st.t += 1
+	_streaks = _streaks.filter(func(st): return st.t < 8)
 	_labels = _labels.filter(func(l): return l.t < 50)
 	_sparks = _sparks.filter(func(s): return s.t < 10)
 	_parries = _parries.filter(func(p): return p.t < 45)
@@ -70,6 +159,40 @@ func advance() -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	for st in _streaks:
+		# Tempolinien gegen die Schlagrichtung
+		var t: int = st.t
+		var base: Vector2 = st.pos
+		for k in 4:
+			var y := base.y - 9 + k * 6
+			var x0: float = base.x - st.dir * (10 + t * 3 + (k % 2) * 6)
+			var length := 14 - t
+			draw_rect(Rect2(minf(x0, x0 - st.dir * length), y, absf(length), 1), Color(1, 1, 1, 0.8 - t * 0.1))
+	for p in _particles:
+		var alpha := clampf(float(p.max_life - p.life) / 8.0, 0.0, 1.0)
+		var pos: Vector2 = p.pos.floor()
+		var size: int = p.size
+		match p.kind:
+			"dust":
+				var grow: int = size + p.life / 5
+				draw_rect(Rect2(pos.x - grow / 2, pos.y - grow, grow, grow), Color(p.color, alpha * 0.7))
+			"peanut":
+				# kleine "S"-Flocke, kippt hin und her
+				var flip: bool = (p.life / 6) % 2 == 0
+				draw_rect(Rect2(pos.x - 1, pos.y - 2, 3, 2), Color(p.color, alpha))
+				draw_rect(Rect2(pos.x + (1 if flip else -2), pos.y, 2, 2), Color(Color("d9cfb8"), alpha))
+			_:
+				draw_rect(Rect2(pos.x - 1, pos.y - 1, size, size), Color(p.color, alpha))
+	for n in _numbers:
+		var t: int = n.t
+		var alpha := clampf((NUMBER_LIFE - t) / 12.0, 0.0, 1.0)
+		var size := 10 + maxi(0, 6 - t) + mini(n.value / 10, 4)  # springt kurz groß auf
+		var text := str(n.value)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var pos: Vector2 = n.pos + Vector2(-w / 2, -mini(t, 20) * 0.6)
+		for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_string(font, pos + o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.1, 0.08, 0.15, alpha))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(n.color, alpha))
 	for l in _labels:
 		var t: int = l.t
 		var alpha := clampf((50 - t) / 15.0, 0.0, 1.0)

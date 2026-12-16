@@ -134,6 +134,8 @@ var revive_target: Fighter
 var lives: int = 0
 ## Flieger bleiben so viele Ticks am Boden (Fritz' Kaffeepause).
 var grounded_timer: int = 0
+## Schaden des letzten Treffers (nur für die Anzeige der Schadenszahlen).
+var last_damage: int = 0
 ## Lebensenergie in Prozent der FighterData (Koop-Skalierung der Gegner).
 var hp_percent: int = 100
 ## Volle Lebensenergie inklusive Skalierung.
@@ -714,6 +716,7 @@ func _step_grab(world: World) -> void:
 func _grab_strike(world: World) -> void:
 	var s := data.grab_strike
 	var t := grab_target
+	t.last_damage = mini(t.hp, s.damage)
 	t.hp = maxi(0, t.hp - s.damage)
 	t.hitstop = s.hitstop
 	t.was_hit = true
@@ -1011,6 +1014,7 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	var before := hp
 	hp = maxi(0, hp - damage)
 	damage_taken += before - hp
+	last_damage = before - hp
 	add_meter(damage / 2)
 	hitstop = a.hitstop
 	was_hit = true

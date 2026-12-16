@@ -29,6 +29,9 @@ var language: String = ""
 var fullscreen: bool = false
 var music_volume: int = 80
 var sfx_volume: int = 100
+## Bildschirmwackeln: 0 aus, 1 schwach, 2 normal.
+var screen_shake: int = 2
+var damage_numbers: bool = true
 ## Stufen, durch die die Lautstärke-Knöpfe schalten.
 const VOLUME_STEPS: Array[int] = [100, 80, 60, 40, 20, 0]
 
@@ -173,6 +176,8 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("settings", "fullscreen", fullscreen)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "screen_shake", screen_shake)
+	cfg.set_value("settings", "damage_numbers", damage_numbers)
 	return cfg.save(path)
 
 
@@ -191,6 +196,8 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.fullscreen = cfg.get_value("settings", "fullscreen", false)
 	p.music_volume = cfg.get_value("settings", "music_volume", 80)
 	p.sfx_volume = cfg.get_value("settings", "sfx_volume", 100)
+	p.screen_shake = clampi(cfg.get_value("settings", "screen_shake", 2), 0, 2)
+	p.damage_numbers = cfg.get_value("settings", "damage_numbers", true)
 	return p
 
 

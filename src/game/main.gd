@@ -41,6 +41,12 @@ var paused := false
 var step_once := false
 var _shake := 0
 var _shake_offset := Vector2.ZERO
+## Rückstoß der Kamera in Schlagrichtung, klingt schnell ab.
+var _kick := Vector2.ZERO
+## Kurzes Standbild beim K.o. (nur Darstellung, die Simulation wartet mit).
+var _freeze := 0
+## Letzter Zustand jeder Figur, um Aufprall und Landung zu erkennen.
+var _prev_state: Dictionary = {}
 
 @onready var camera: Camera2D = $Camera2D
 @onready var actors: Node2D = $Actors
@@ -56,6 +62,7 @@ func _ready() -> void:
 	audio = GameAudio.new()
 	add_child(audio)
 	audio.set_volumes(progress.music_volume, progress.sfx_volume)
+	effects.show_numbers = progress.damage_numbers
 	menus = Menus.new()
 	menus.progress = progress
 	menus.heroes = HEROES
@@ -84,6 +91,9 @@ func _reset() -> void:
 		v.queue_free()
 	projectile_views.clear()
 	effects.clear()
+	_freeze = 0
+	_kick = Vector2.ZERO
+	_prev_state.clear()
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
 		if router.slot_device[slot] != InputRouter.NONE:
@@ -115,6 +125,10 @@ func _physics_process(_delta: float) -> void:
 	if paused and not step_once:
 		_sync_views()
 		return
+	if _freeze > 0 and not step_once:
+		_freeze -= 1
+		_sync_views()
+		return
 	step_once = false
 	world.tick(router.read_all())
 	audio.observe(world)
@@ -122,15 +136,14 @@ func _physics_process(_delta: float) -> void:
 		_game_over()
 	for e in world.events:
 		if e.type == "hit":
-			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.strength)
-			_shake = maxi(_shake, e.shake * 3)
+			_on_hit(e)
 		elif e.type == "parry":
 			effects.add_parry(Vector2(e.x / World.FP, (e.y - e.h) / World.FP))
-			_shake = maxi(_shake, 6)
+			_add_shake(6)
 		elif e.type == "super":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("EXPRESSLIEFERUNG!"), Color("ffd23f"), 16)
 			hud.flash = 6
-			_shake = maxi(_shake, 8)
+			_add_shake(8)
 		elif e.type == "high_five":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("HIGH FIVE!"), Color("7cc46a"))
 		elif e.type == "revive":
@@ -156,17 +169,17 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("KAFFEEPAUSE!"), Color("7cc46a"), 14)
 		elif e.type == "rage":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("WUTANFALL!"), Color("e04848"), 14)
-			_shake = maxi(_shake, 6)
+			_add_shake(6)
 		elif e.type == "boss_phase":
 			var names := {2: "AB INS HOCHREGAL!", 3: "DER STAPLER IST HIN!"}
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), tr(names.get(e.phase, "")), Color("e04848"), 14)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 10)
-			_shake = maxi(_shake, 14)
+			_add_shake(14)
 		elif e.type == "reinforce":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("VERSTÄRKUNG ZU MIR!"), Color("e04848"), 10)
 		elif e.type == "boss_defeated":
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), tr("PUDDING GERETTET!"), Color("ffd23f"), 24)
-			_shake = maxi(_shake, 16)
+			_add_shake(16)
 		elif e.type == "burst":
 			effects.add_hit(Vector2(e.x / World.FP, e.y / World.FP - 6), 2)
 		elif e.type == "reflect":
@@ -192,7 +205,7 @@ func _physics_process(_delta: float) -> void:
 					Color("ffd23f"), 8)
 		elif e.type == "shipped":
 			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 40), tr("AB IN DEN VERSAND!"), Color("ffd23f"), 12)
-			_shake = maxi(_shake, 4)
+			_add_shake(4)
 		elif e.type == "band_throw":
 			effects.add_label(Vector2(e.x / World.FP, e.y / World.FP - 30), tr("AUFS BAND!"), Color("4fb3d9"), 10)
 		elif e.type == "arm":
@@ -202,8 +215,54 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, World.FLOOR_MIN_Y / World.FP - 120), "!", Color("e04848"), 20)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("TEAMWURF!"), Color("4fb3d9"))
+	_watch_impacts()
 	effects.advance()
 	_sync_views()
+
+
+## Treffer: Funken, Splitter, Schadenszahl, Kamera-Rückstoß. K.o. mit
+## Styroporflocken und kurzem Standbild.
+func _on_hit(e: Dictionary) -> void:
+	var pos := Vector2(e.x / World.FP, (e.y - e.h) / World.FP)
+	var dir: int = e.get("dir", 0)
+	var heavy: bool = e.get("heavy", false)
+	var ko: bool = e.get("ko", false)
+	var t := world.fighter_by_id(e.target)
+	var color := Color("f2e6c8") if t == null else t.data.color
+	effects.add_impact(pos, dir, e.strength, heavy, ko and e.get("team", 1) != 0, color, e.y / World.FP)
+	var damage: int = e.get("damage", 0)
+	if damage > 0:
+		var num_color := Color("ff6b6b") if e.get("team", 1) == 0 else (Color("ffd23f") if heavy else Color.WHITE)
+		effects.add_number(pos + Vector2(0, -14), damage, num_color, e.target)
+	_add_shake(e.shake * 3 + (4 if ko else 0), Vector2(dir, 0))
+	if ko and e.get("team", 1) != 0:
+		_freeze = 8 if world.boss != null and e.target == world.boss.id else 4
+
+
+func _add_shake(amount: int, dir: Vector2 = Vector2.ZERO) -> void:
+	var scale: float = [0.0, 0.5, 1.0][progress.screen_shake]
+	_shake = maxi(_shake, int(amount * scale))
+	_kick += dir * minf(amount, 12) * 0.4 * scale
+
+
+## Staubwolken, wenn jemand nach einem Flug aufschlägt oder schwer landet.
+func _watch_impacts() -> void:
+	var seen := {}
+	for f in world.fighters:
+		seen[f.id] = true
+		var before: int = _prev_state.get(f.id, f.state)
+		_prev_state[f.id] = f.state
+		if before == f.state:
+			continue
+		var feet := Vector2(f.x / World.FP, f.y / World.FP)
+		if before == Fighter.State.LAUNCHED and f.state in [Fighter.State.KNOCKDOWN, Fighter.State.DEAD, Fighter.State.LAND]:
+			effects.add_dust(feet, 6 if f.data.heavy or f.data.body_width > 40 else 4)
+			_add_shake(3 if f.data.heavy else 1)
+		elif before == Fighter.State.JUMP and f.state == Fighter.State.LAND:
+			effects.add_dust(feet, 2)
+	for id in _prev_state.keys():
+		if not seen.has(id):
+			_prev_state.erase(id)
 
 
 func _join(slot: int) -> void:
@@ -222,6 +281,9 @@ func _finish_level() -> void:
 	var res := progress.award(world, heroes)
 	progress.save()
 	effects.clear()
+	_freeze = 0
+	_kick = Vector2.ZERO
+	_prev_state.clear()
 	hud.show_results(res, progress.tips)
 	screen = Screen.RESULTS
 	menus.show_results_buttons()
@@ -328,6 +390,16 @@ func _on_menu(act: String) -> void:
 			audio.set_volumes(progress.music_volume, progress.sfx_volume)
 			progress.save()
 			menus.show_options(parts[0])
+		"screen_shake":
+			progress.screen_shake = (progress.screen_shake + 2) % 3  # normal -> schwach -> aus
+			progress.save()
+			_add_shake(8)
+			menus.show_options("screen_shake")
+		"damage_numbers":
+			progress.damage_numbers = not progress.damage_numbers
+			effects.show_numbers = progress.damage_numbers
+			progress.save()
+			menus.show_options("damage_numbers")
 		"resume":
 			_pause(false)
 		"continue":
@@ -379,6 +451,11 @@ func _process(_delta: float) -> void:
 		_shake_offset = Vector2(randi_range(-amp, amp), randi_range(-amp, amp))
 	else:
 		_shake_offset = Vector2.ZERO
+	# Rückstoß in Schlagrichtung, auf ganze Pixel gerundet (Pixel-Art)
+	_shake_offset += _kick.round()
+	_kick *= 0.6
+	if _kick.length() < 0.5:
+		_kick = Vector2.ZERO
 	camera.position = Vector2(world.camera_x / World.FP, 0) + _shake_offset
 
 

@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings",
+		"test_volume_settings", "test_feedback_settings_saved", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2626,6 +2626,73 @@ func test_volume_settings() -> void:
 	var q := Progress.load_from(path)
 	_check(q.music_volume == 40 and q.sfx_volume == 0, "Lautstärken werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_feedback_settings_saved() -> void:
+	var p := Progress.new()
+	_check(p.screen_shake == 2 and p.damage_numbers, "Standard: volles Wackeln, Schadenszahlen an")
+	p.screen_shake = 0
+	p.damage_numbers = false
+	var path := "user://test_feedback.cfg"
+	p.save(path)
+	var q := Progress.load_from(path)
+	_check(q.screen_shake == 0 and not q.damage_numbers, "Wackeln und Schadenszahlen werden gespeichert")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- Spielgefühl ------------------------------------------------------------------
+
+func test_hit_event_carries_damage_and_ko() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	var d := _dummy(w, p.x + 30 * FP, p.y)
+	var seen: Dictionary = {}
+	w.tick([InputBits.ATTACK, 0, 0, 0])
+	for i in 20:
+		for e in w.events:
+			if e.type == "hit" and e.target == d.id:
+				seen = e
+		if not seen.is_empty():
+			break
+		w.tick([0, 0, 0, 0])
+	_check(not seen.is_empty(), "Treffer-Ereignis kommt")
+	if seen.is_empty():
+		return
+	_check(seen.damage == packer.max_hp - d.hp and seen.damage > 0, "mit Schaden (%d)" % seen.get("damage", -1))
+	_check(seen.dir == 1 and not seen.ko and seen.team == 1, "Richtung, kein K.o., Gegnerteam")
+	d.hp = 1
+	d.hitstop = 0
+	_run(w, 40)
+	var ko := false
+	_press(w, InputBits.ATTACK)
+	for i in 20:
+		for e in w.events:
+			if e.type == "hit" and e.target == d.id and e.ko:
+				ko = true
+		w.tick([0, 0, 0, 0])
+	_check(ko, "letzter Treffer meldet K.o.")
+
+
+func test_damage_numbers_merge_and_toggle() -> void:
+	var fx := EffectsView.new()
+	fx.add_number(Vector2.ZERO, 5, Color.WHITE, 7)
+	fx.add_number(Vector2.ZERO, 8, Color.WHITE, 7)
+	fx.add_number(Vector2.ZERO, 3, Color.WHITE, 9)
+	_check(fx._numbers.size() == 2 and fx._numbers[0].value == 13, "schnelle Folgetreffer werden addiert")
+	for i in EffectsView.NUMBER_MERGE + 1:
+		fx.advance()
+	fx.add_number(Vector2.ZERO, 4, Color.WHITE, 7)
+	_check(fx._numbers.size() == 3, "später Treffer ergibt eine neue Zahl")
+	fx.clear()
+	fx.show_numbers = false
+	fx.add_number(Vector2.ZERO, 4, Color.WHITE, 7)
+	_check(fx._numbers.is_empty(), "abgeschaltet: keine Zahlen")
+	fx.add_impact(Vector2(100, 200), 1, 8, true, true, Color.RED, 240.0)
+	_check(fx._particles.size() > 12 and fx._streaks.size() == 1, "K.o.: Splitter, Flocken und Tempolinien")
+	for i in 80:
+		fx.advance()
+	_check(fx._particles.is_empty() and fx._streaks.is_empty(), "alles verschwindet wieder")
+	fx.free()
 
 
 # --- Leben und Game over --------------------------------------------------------

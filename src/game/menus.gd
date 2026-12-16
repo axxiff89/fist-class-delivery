@@ -89,6 +89,9 @@ func show_shop() -> void:
 		_label(tr(Progress.MODIFIERS[id].text), Vector2(0, 314), 640, 9, Color(1, 1, 1, 0.6))
 
 
+const SHAKE_NAMES := ["aus", "schwach", "normal"]
+
+
 ## focus: Aktion des Knopfs, der den Fokus bekommt (sonst der erste).
 func show_options(focus: String = "") -> void:
 	clear()
@@ -100,6 +103,8 @@ func show_options(focus: String = "") -> void:
 		[tr("Vollbild: %s") % (tr("an") if progress.fullscreen else tr("aus")), "fullscreen"],
 		[tr("Musik: %s") % _percent(progress.music_volume), "music_volume"],
 		[tr("Effekte: %s") % _percent(progress.sfx_volume), "sfx_volume"],
+		[tr("Bildschirmwackeln: %s") % tr(SHAKE_NAMES[progress.screen_shake]), "screen_shake"],
+		[tr("Schadenszahlen: %s") % (tr("an") if progress.damage_numbers else tr("aus")), "damage_numbers"],
 		[tr("Zurück"), "back"],
 	], 240, 6, focus)
 
