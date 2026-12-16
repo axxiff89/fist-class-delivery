@@ -637,6 +637,15 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 		_costume(&"monat", "Mitarbeiter des Monats", 60, Color("e0a82e")),
 		_costume(&"nacht", "Nachtkurier", 120, Color("2c3e6a")),
 	])
+	dex.sprite = _sprite_sheet("dex", {
+		&"dex_fin_up": &"attack_up",
+		&"dex_fin_down": &"attack_down",
+		&"dex_flying_kick": &"air",
+		&"dex_wheelie_dash": &"wheelie",
+		&"dex_parcel_frisbee": &"frisbee",
+		&"dex_super_same_day": &"wheelie",
+		&"dex_super_signature": &"sign",
+	})
 	_save(dex, "res://data/fighters/hero_dex.tres")
 
 

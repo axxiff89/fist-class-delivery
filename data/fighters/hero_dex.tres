@@ -1,50 +1,51 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/dex_flying_kick.tres" id="1_vxgry"]
-[ext_resource type="Resource" path="res://data/attacks/dex_kick_1.tres" id="2_3e1gc"]
-[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="3_qjntr"]
-[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="4_xigyo"]
-[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="5_pg68i"]
-[ext_resource type="Resource" path="res://data/attacks/dex_parcel_frisbee.tres" id="6_ccfjf"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="7_45nt1"]
-[ext_resource type="Resource" path="res://data/attacks/dex_wheelie_dash.tres" id="8_3e72n"]
-[ext_resource type="Resource" path="res://data/attacks/dex_super_same_day.tres" id="9_1mmt7"]
-[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="10_dm6pc"]
-[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="11_wy6tt"]
+[ext_resource type="Resource" path="res://data/attacks/dex_flying_kick.tres" id="1_3e1gc"]
+[ext_resource type="Resource" path="res://data/attacks/dex_kick_1.tres" id="2_qjntr"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="3_xigyo"]
+[ext_resource type="Resource" path="res://data/attacks/hero_grab_knee.tres" id="4_pg68i"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="5_ccfjf"]
+[ext_resource type="Resource" path="res://data/attacks/dex_parcel_frisbee.tres" id="6_45nt1"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="7_3e72n"]
+[ext_resource type="Resource" path="res://data/attacks/dex_wheelie_dash.tres" id="8_1mmt7"]
+[ext_resource type="Resource" path="res://data/sprites/dex_sprite.tres" id="9_dm6pc"]
+[ext_resource type="Resource" path="res://data/attacks/dex_super_same_day.tres" id="10_wy6tt"]
+[ext_resource type="Resource" path="res://data/attacks/hero_team_throw_impact.tres" id="11_wopbh"]
+[ext_resource type="Resource" path="res://data/attacks/hero_throw.tres" id="12_lshx7"]
 
-[sub_resource type="Resource" id="Resource_wopbh"]
-script = ExtResource("3_qjntr")
+[sub_resource type="Resource" id="Resource_w33ap"]
+script = ExtResource("3_xigyo")
 id = &"monat"
 display_name = "Mitarbeiter des Monats"
 price = 60
 color = Color(0.8784314, 0.65882355, 0.18039216, 1)
 
-[sub_resource type="Resource" id="Resource_lshx7"]
-script = ExtResource("3_qjntr")
+[sub_resource type="Resource" id="Resource_qgssr"]
+script = ExtResource("3_xigyo")
 id = &"nacht"
 display_name = "Nachtkurier"
 price = 120
 color = Color(0.17254902, 0.24313726, 0.41568628, 1)
 
-[sub_resource type="Resource" id="Resource_w33ap"]
-script = ExtResource("5_pg68i")
+[sub_resource type="Resource" id="Resource_4rhqb"]
+script = ExtResource("5_ccfjf")
 text = "+20 Lebensenergie"
 max_hp_bonus = 20
 
-[sub_resource type="Resource" id="Resource_qgssr"]
-script = ExtResource("5_pg68i")
+[sub_resource type="Resource" id="Resource_sco77"]
+script = ExtResource("5_ccfjf")
 level = 3
 text = "Neuer Move: Paket-Frisbee (Spezial + oben)"
-special_up = ExtResource("6_ccfjf")
+special_up = ExtResource("6_45nt1")
 
-[sub_resource type="Resource" id="Resource_4rhqb"]
-script = ExtResource("5_pg68i")
+[sub_resource type="Resource" id="Resource_rvqfu"]
+script = ExtResource("5_ccfjf")
 level = 4
 text = "Zweites Segment der Super-Leiste"
 super_segments = 2
 
 [resource]
-script = ExtResource("7_45nt1")
+script = ExtResource("7_3e72n")
 display_name = "Dex"
 tagline = "Allrounder mit Reichweite"
 walk_speed_x = 2.2
@@ -54,16 +55,17 @@ jump_velocity = 7.6
 gravity = 0.42
 body_height = 88
 color = Color(0.18431373, 0.6156863, 0.56078434, 1)
-combo_start = ExtResource("2_3e1gc")
-air_attack = ExtResource("1_vxgry")
-special = ExtResource("8_3e72n")
-super_attack = ExtResource("9_1mmt7")
-level_ups = Array[ExtResource("5_pg68i")]([SubResource("Resource_w33ap"), SubResource("Resource_qgssr"), SubResource("Resource_4rhqb")])
-costumes = Array[ExtResource("3_qjntr")]([SubResource("Resource_wopbh"), SubResource("Resource_lshx7")])
+sprite = ExtResource("9_dm6pc")
+combo_start = ExtResource("2_qjntr")
+air_attack = ExtResource("1_3e1gc")
+special = ExtResource("8_1mmt7")
+super_attack = ExtResource("10_wy6tt")
+level_ups = Array[ExtResource("5_ccfjf")]([SubResource("Resource_4rhqb"), SubResource("Resource_sco77"), SubResource("Resource_rvqfu")])
+costumes = Array[ExtResource("3_xigyo")]([SubResource("Resource_w33ap"), SubResource("Resource_qgssr")])
 can_coop = true
-team_throw_attack = ExtResource("10_dm6pc")
+team_throw_attack = ExtResource("11_wopbh")
 can_dodge = true
 can_grab = true
-grab_strike = ExtResource("4_xigyo")
-throw_attack = ExtResource("11_wy6tt")
+grab_strike = ExtResource("4_pg68i")
+throw_attack = ExtResource("12_lshx7")
 look = &"dex"
