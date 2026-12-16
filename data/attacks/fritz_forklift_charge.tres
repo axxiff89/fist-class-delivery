@@ -16,7 +16,7 @@ depth = 14
 [resource]
 script = ExtResource("2_pk8w2")
 id = &"fritz_forklift_charge"
-total_frames = 96
+total_frames = 130
 hitboxes = Array[ExtResource("1_jj5ov")]([SubResource("Resource_cdolv")])
 damage = 14
 hitstun = 30

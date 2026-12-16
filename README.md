@@ -99,12 +99,17 @@ Lebensleiste, kurz unverwundbar, Leiste unten mit Phasen-Markierungen):
 
 1. **Gabelstapler:** rammt quer durchs Bild, wenn man auf seiner Höhe steht
    (rechtzeitig in die Tiefe ausweichen), wirft auf kurze Distanz Paletten.
-   Schwer: nicht greifbar, wird nicht umgeworfen, blockt vorne.
+   Schwer: nicht greifbar, wird nicht umgeworfen, blockt vorne („VON
+   HINTEN!“). Funken an den Gabeln kündigen die Ramme an; danach steht er
+   gut 40 Frames still und ist von der Seite verwundbar.
 2. **Hochregal:** fährt hoch an den Bildrand, lässt Kisten genau über einem
    Spieler fallen (Schatten beachten, oder die Kiste zu ihm zurückschlagen)
-   und ruft alle neun Sekunden Packer zur Verstärkung.
+   und ruft alle neun Sekunden Packer zur Verstärkung. Nach sechs Kisten ohne
+   Treffer macht er „KAFFEEPAUSE!“: fünf Sekunden unten am Boden, angreifbar.
 3. **Zu Fuß:** Stapler kaputt, Fritz kämpft mit dem Klemmbrett-Combo. Jetzt
-   lässt er sich auch greifen und werfen.
+   lässt er sich auch greifen und werfen. In Rage nimmt er nur 60 % Schaden,
+   leichte Treffer unterbrechen ihn nicht, und wer Abstand hält, wird mit
+   einem „WUTANFALL!“ quer durchs Bild überrannt.
 
 Besiegt: „PUDDING GERETTET!“. Die Boss-Logik liegt in `boss_brain.gd`.
 

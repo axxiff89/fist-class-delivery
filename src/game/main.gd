@@ -135,9 +135,14 @@ func _physics_process(_delta: float) -> void:
 		elif e.type == "revive":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("WIEDER DA!"), Color("7cc46a"))
 		elif e.type == "block":
-			var lines := ["Ihr Anruf ist uns wichtig!", "Bitte warten …", "Kein Anschluss!", "Haben Sie es neu gestartet?"]
-			effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
-					tr(lines[world.tick_count % lines.size()]), Color("c9b6f2"), 10)
+			if world.boss != null and e.target == world.boss.id:
+				# Fritz pariert mit den Gabeln: Hinweis, wo er verwundbar ist.
+				effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 50),
+						tr("VON HINTEN!"), Color("ff9b3d"), 12)
+			else:
+				var lines := ["Ihr Anruf ist uns wichtig!", "Bitte warten …", "Kein Anschluss!", "Haben Sie es neu gestartet?"]
+				effects.add_label(Vector2(e.x / World.FP + e.facing * 10, (e.y - e.h) / World.FP - 40),
+						tr(lines[world.tick_count % lines.size()]), Color("c9b6f2"), 10)
 			effects.add_hit(Vector2(e.x / World.FP + e.facing * 18, (e.y - e.h) / World.FP), 1)
 		elif e.type == "buff":
 			var pitches := ["PREMIUM!", "Jetzt mit Turbo!", "Nur heute!", "Plus-Abo aktiviert!"]
@@ -145,6 +150,12 @@ func _physics_process(_delta: float) -> void:
 					tr(pitches[world.tick_count % pitches.size()]), Color("ffd23f"), 12)
 		elif e.type == "boss_intro":
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 120), tr("FRITZ GABELMANN, LAGERLEITER"), Color("ffd23f"), 16)
+			effects.add_label(Vector2(world.camera_x / World.FP + 320, 140), tr("Gabeln blocken – von hinten angreifen!"), Color("ff9b3d"), 10)
+		elif e.type == "coffee_break":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("KAFFEEPAUSE!"), Color("7cc46a"), 14)
+		elif e.type == "rage":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("WUTANFALL!"), Color("e04848"), 14)
+			_shake = maxi(_shake, 6)
 		elif e.type == "boss_phase":
 			var names := {2: "AB INS HOCHREGAL!", 3: "DER STAPLER IST HIN!"}
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), tr(names.get(e.phase, "")), Color("e04848"), 14)

@@ -132,6 +132,8 @@ var carried_by: Fighter
 var revive_target: Fighter
 ## Verbleibende Leben (nur Spieler, inklusive dem aktuellen).
 var lives: int = 0
+## Flieger bleiben so viele Ticks am Boden (Fritz' Kaffeepause).
+var grounded_timer: int = 0
 
 var combo_hits: int = 0
 var combo_timer: int = 0
@@ -295,6 +297,8 @@ func step(world: World) -> void:
 	was_hit = false
 	if invuln_timer > 0:
 		invuln_timer -= 1
+	if grounded_timer > 0:
+		grounded_timer -= 1
 	if buff_timer > 0:
 		buff_timer -= 1
 	_regen_energy()
@@ -917,7 +921,7 @@ func is_flyer() -> bool:
 
 ## Flieger halten ihre Höhe, solange sie nicht abgeschossen wurden.
 func _is_hovering() -> bool:
-	if not is_flyer():
+	if not is_flyer() or grounded_timer > 0:
 		return false
 	return state in [State.IDLE, State.WALK, State.ATTACK, State.HITSTUN, State.BLOCK, State.GETUP]
 
@@ -984,6 +988,8 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 	var damage := a.damage
 	if attacker != self and attacker.buff_timer > 0:
 		damage = damage * BUFF_DAMAGE_PERCENT / 100
+	if data.damage_percent < 100 and damage > 0:
+		damage = maxi(1, damage * data.damage_percent / 100)
 	if fragile and damage > 0:
 		damage = damage * 3 if data.heavy else hp
 	var before := hp
@@ -1039,4 +1045,4 @@ func checksum_into(acc: PackedInt64Array) -> void:
 		combo_hits, energy, invuln_timer, grab_strikes, grab_cooldown,
 		grab_target.id if grab_target else 0, 1 if thrown_attack else 0,
 		super_meter, buffer_super, buffer_taunt, buff_timer, thrown_target_team, 1 if thrown_safe else 0,
-		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives]))
+		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives, grounded_timer]))

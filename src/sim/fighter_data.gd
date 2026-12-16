@@ -96,6 +96,8 @@ extends Resource
 ## Schwergewicht: Treffer machen nur Schaden, werfen aber nicht um und
 ## lassen sich nicht greifen (Boss).
 @export var heavy: bool = false
+## Nimmt nur so viel Prozent des Schadens (Fritz zu Fuß in Rage).
+@export_range(10, 100) var damage_percent: int = 100
 ## Aussehen für die Platzhalter-Grafik (z. B. &"forklift", &"shelf").
 @export var look: StringName = &""
 ## Blockt Treffer von vorne (Schild), solange er steht oder läuft.
