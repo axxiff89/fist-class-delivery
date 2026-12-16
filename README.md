@@ -181,8 +181,8 @@ Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 
 ## Pixel-Art
 
-Alle drei Helden haben echte Sprite-Sheets, die Gegner sind noch
-Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
+Alle Helden und Gegner haben echte Sprite-Sheets, nur Fritz Gabelmann ist
+noch Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
 höchstens 24 Farben pro Figur, farbiger dunkler Umriss, Licht von oben links,
 Kostüme per Paletten-Tausch.
 
@@ -190,6 +190,7 @@ Kostüme per Paletten-Tausch.
 python3 tools/sprites/make_hilde.py      # braucht Pillow
 python3 tools/sprites/make_bruno.py
 python3 tools/sprites/make_dex.py
+python3 tools/sprites/make_enemies.py    # Packer, Verkäufer, Bot, Drohne
 godot --headless --path . --script res://tools/generate_data.gd
 ```
 
@@ -203,6 +204,11 @@ godot --headless --path . --script res://tools/generate_data.gd
   Kuriertasche (112x112, Fußpunkt 56/108, Kurierjacke als Kostümfarbe). Tritte
   statt Schläge, Wheelie-Dash und Same-Day-Super auf dem Rennrad,
   Paket-Frisbee und „Unterschrift hier!“.
+- `tools/sprites/make_enemies.py`: die ZACK!-Leute, alle mit Konzern-Rot als
+  Erkennungsfarbe. Packer (Warnweste, Kappe, Bart), Upselling-Verkäufer
+  (Anzug, Headset, Tablet, Sprechblase mit %), Kundenservice-Bot
+  (Bildschirmgesicht mit Warteschleifen-Note, Schild, eigene Block-Animation)
+  und Lieferdrohne (drehende Rotoren, Paket in der Klaue).
 - `tools/sprites/pixel_kit.py` enthält das Gemeinsame: Teile-Leinwand mit
   Schattierung und Umriss, Gelenke, liegende Posen und das Schreiben von
   Sheet und JSON. Neue Figuren brauchen nur Materialien, Zeichenfunktion und

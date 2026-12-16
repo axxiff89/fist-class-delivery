@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpriteSheetData" format=3]
+
+[ext_resource type="Script" path="res://src/game/sprite_sheet_data.gd" id="1_yhcek"]
+[ext_resource type="Texture2D" path="res://assets/sprites/service_bot.png" id="2_jmuch"]
+
+[resource]
+script = ExtResource("1_yhcek")
+texture = ExtResource("2_jmuch")
+anims = {
+&"attack": [8, 3, 1],
+&"block": [11, 1, 1],
+&"down": [16, 1, 1],
+&"getup": [17, 2, 1],
+&"hurt": [12, 2, 1],
+&"idle": [0, 4, 3],
+&"jump": [19, 2, 1],
+&"land": [21, 1, 1],
+&"launched": [14, 2, 1],
+&"walk": [4, 4, 8]
+}
+swap_colors = PackedColorArray(0.76862746, 0.69803923, 0.8862745, 1, 0.6039216, 0.49803922, 0.7607843, 1, 0.42352942, 0.3372549, 0.57254905, 1)

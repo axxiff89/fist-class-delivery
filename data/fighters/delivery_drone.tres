@@ -1,12 +1,13 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/drone_drop.tres" id="1_gsy25"]
-[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_1uck4"]
-[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_vag5d"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_10i61"]
+[ext_resource type="Resource" path="res://data/attacks/drone_drop.tres" id="1_1uck4"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_vag5d"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_10i61"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_elbox"]
+[ext_resource type="Resource" path="res://data/sprites/drone_sprite.tres" id="5_dsrex"]
 
 [resource]
-script = ExtResource("4_10i61")
+script = ExtResource("4_elbox")
 display_name = "Lieferdrohne"
 max_hp = 30
 walk_speed_x = 1.3
@@ -15,7 +16,8 @@ body_width = 34
 body_height = 26
 body_depth = 6
 color = Color(0.36862746, 0.61960787, 0.56078434, 1)
-combo_start = ExtResource("1_gsy25")
+sprite = ExtResource("5_dsrex")
+combo_start = ExtResource("1_1uck4")
 hover_height = 92
 ai_strike_range = 90
 knockdown_frames = 50

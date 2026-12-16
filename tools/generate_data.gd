@@ -203,6 +203,7 @@ func _init() -> void:
 	packer.body_depth = 5
 	packer.color = Color("7a8fa6")
 	packer.combo_start = packer_punch
+	packer.sprite = _sprite_sheet("packer", {})
 	_save(packer, "res://data/fighters/packer.tres")
 
 	var bot := FighterData.new()
@@ -221,6 +222,7 @@ func _init() -> void:
 	bot.ai_strike_range = 44
 	bot.ai_turn_delay = 45
 	bot.knockdown_frames = 44
+	bot.sprite = _sprite_sheet("service_bot", {})
 	_save(bot, "res://data/fighters/service_bot.tres")
 
 	var drone := FighterData.new()
@@ -238,6 +240,7 @@ func _init() -> void:
 	drone.ai_strike_range = 90
 	drone.knockdown_frames = 50
 	drone.getup_frames = 30
+	drone.sprite = _sprite_sheet("drone", {})
 	_save(drone, "res://data/fighters/delivery_drone.tres")
 
 	var seller := FighterData.new()
@@ -254,6 +257,7 @@ func _init() -> void:
 	seller.ai_keep_distance = 170
 	seller.ai_flee_range = 110
 	seller.stay_on_screen = true
+	seller.sprite = _sprite_sheet("seller", {})
 	_save(seller, "res://data/fighters/upselling_seller.tres")
 
 	# Boss: eine FighterData je Phase, Lebensenergie läuft durch

@@ -1,0 +1,18 @@
+{
+ "frame_size": [96, 96],
+ "columns": 10,
+ "origin": [48, 92],
+ "swap_colors": ["9cb0c6", "7a8fa6", "566880"],
+ "anims": {
+  "idle": [0, 4, 5],
+  "walk": [4, 8, 9],
+  "jump": [12, 2, 1],
+  "land": [14, 1, 1],
+  "attack": [15, 3, 1],
+  "hurt": [18, 2, 1],
+  "launched": [20, 2, 1],
+  "down": [22, 1, 1],
+  "getup": [23, 2, 1],
+  "taunt": [25, 2, 8]
+ }
+}
