@@ -28,17 +28,31 @@ price = 120
 color = Color(0.17254902, 0.24313726, 0.41568628, 1)
 
 [sub_resource type="Resource" id="Resource_4rhqb"]
+script = ExtResource("3_xigyo")
+id = &"neon"
+display_name = "Retro-Neon"
+price = 180
+color = Color(0.8784314, 0.3529412, 0.6901961, 1)
+
+[sub_resource type="Resource" id="Resource_sco77"]
+script = ExtResource("3_xigyo")
+id = &"polar"
+display_name = "Polarexpress"
+price = 260
+color = Color(0.8745098, 0.9098039, 0.9490196, 1)
+
+[sub_resource type="Resource" id="Resource_rvqfu"]
 script = ExtResource("5_ccfjf")
 text = "+20 Lebensenergie"
 max_hp_bonus = 20
 
-[sub_resource type="Resource" id="Resource_sco77"]
+[sub_resource type="Resource" id="Resource_bcknj"]
 script = ExtResource("5_ccfjf")
 level = 3
 text = "Neuer Move: Paket-Frisbee (Spezial + oben)"
 special_up = ExtResource("6_45nt1")
 
-[sub_resource type="Resource" id="Resource_rvqfu"]
+[sub_resource type="Resource" id="Resource_m6g5t"]
 script = ExtResource("5_ccfjf")
 level = 4
 text = "Zweites Segment der Super-Leiste"
@@ -60,8 +74,8 @@ combo_start = ExtResource("2_qjntr")
 air_attack = ExtResource("1_3e1gc")
 special = ExtResource("8_1mmt7")
 super_attack = ExtResource("10_wy6tt")
-level_ups = Array[ExtResource("5_ccfjf")]([SubResource("Resource_4rhqb"), SubResource("Resource_sco77"), SubResource("Resource_rvqfu")])
-costumes = Array[ExtResource("3_xigyo")]([SubResource("Resource_w33ap"), SubResource("Resource_qgssr")])
+level_ups = Array[ExtResource("5_ccfjf")]([SubResource("Resource_rvqfu"), SubResource("Resource_bcknj"), SubResource("Resource_m6g5t")])
+costumes = Array[ExtResource("3_xigyo")]([SubResource("Resource_w33ap"), SubResource("Resource_qgssr"), SubResource("Resource_4rhqb"), SubResource("Resource_sco77")])
 can_coop = true
 team_throw_attack = ExtResource("11_wopbh")
 can_dodge = true

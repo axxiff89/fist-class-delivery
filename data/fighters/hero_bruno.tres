@@ -28,17 +28,31 @@ price = 120
 color = Color(0.16470589, 0.16470589, 0.22745098, 1)
 
 [sub_resource type="Resource" id="Resource_nfamx"]
+script = ExtResource("3_8b6sd")
+id = &"pyjama"
+display_name = "Pyjama"
+price = 180
+color = Color(0.56078434, 0.72156864, 0.87058824, 1)
+
+[sub_resource type="Resource" id="Resource_eg4k5"]
+script = ExtResource("3_8b6sd")
+id = &"dschungel"
+display_name = "Dschungel-Tarnung"
+price = 260
+color = Color(0.3529412, 0.47843137, 0.22745098, 1)
+
+[sub_resource type="Resource" id="Resource_b1xnn"]
 script = ExtResource("5_e7m6l")
 text = "+30 Lebensenergie"
 max_hp_bonus = 30
 
-[sub_resource type="Resource" id="Resource_eg4k5"]
+[sub_resource type="Resource" id="Resource_nf6or"]
 script = ExtResource("5_e7m6l")
 level = 3
 text = "Neuer Move: Zirkus-Katapult (Spezial + oben)"
 special_up = ExtResource("6_u2wh6")
 
-[sub_resource type="Resource" id="Resource_b1xnn"]
+[sub_resource type="Resource" id="Resource_1mxon"]
 script = ExtResource("5_e7m6l")
 level = 4
 text = "Zweites Segment der Super-Leiste"
@@ -64,8 +78,8 @@ air_attack = ExtResource("1_rsxnb")
 special = ExtResource("8_6v3ae")
 super_attack = ExtResource("10_prfde")
 attack_armor = 10
-level_ups = Array[ExtResource("5_e7m6l")]([SubResource("Resource_nfamx"), SubResource("Resource_eg4k5"), SubResource("Resource_b1xnn")])
-costumes = Array[ExtResource("3_8b6sd")]([SubResource("Resource_oedry"), SubResource("Resource_jqh73")])
+level_ups = Array[ExtResource("5_e7m6l")]([SubResource("Resource_b1xnn"), SubResource("Resource_nf6or"), SubResource("Resource_1mxon")])
+costumes = Array[ExtResource("3_8b6sd")]([SubResource("Resource_oedry"), SubResource("Resource_jqh73"), SubResource("Resource_nfamx"), SubResource("Resource_eg4k5")])
 can_coop = true
 team_throw_attack = ExtResource("11_icbqr")
 can_dodge = true

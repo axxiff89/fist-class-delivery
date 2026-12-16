@@ -267,6 +267,23 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   unberührt. Musik wechselt je nach Bildschirm und Boss.
 - Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
 
+## Laden und Hausverbesserungen
+
+Der Laden hat drei Seiten: **Kostüme** (vier je Held, Paletten-Tausch),
+**Haus Abendrot** (Freischaltbaum) und **Extras** (Modifikatoren). Der
+Freischaltbaum (`Progress.UPGRADES`) hat drei Zweige mit je drei Stufen,
+jede Stufe braucht die vorige:
+
+| Pflege | Werkstatt | Kiosk |
+|---|---|---|
+| Stützstrümpfe: +15 Energie (60) | Geölte Gelenke: Energie ¼ schneller (80) | Sparschwein: +20 % Trinkgeld (100) |
+| Notfallpudding: ein Pudding mehr je Abschnitt (140) | Panzertape: Gegenstände +3 Schläge (140) | Fundbüro: Pakete +15 % (140) |
+| Zweite Luft: +1 Leben (260) | Turbo-Hörgerät: Super-Leiste +25 % (260) | Stammkundschaft: Start mit halber Super-Leiste (260) |
+
+Wirkung: `Progress.build_hero` (Energie, Energie-Aufladung) und
+`Progress.apply_upgrades(world)` vor dem Level (Leben, Pudding, Gegenstände,
+Super-Leiste, Pakete); das Sparschwein greift bei der Abrechnung.
+
 ## Story
 
 `src/game/story.gd` enthält alle Texte (Deutsch als Schlüssel, Englisch in
