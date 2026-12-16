@@ -181,19 +181,27 @@ Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 
 ## Pixel-Art
 
-Oma Hilde ist die erste Figur mit echtem Sprite-Sheet, Bruno und Dex sind noch
+Oma Hilde und Bruno haben echte Sprite-Sheets, Dex und die Gegner sind noch
 Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
 höchstens 24 Farben pro Figur, farbiger dunkler Umriss, Licht von oben links,
 Kostüme per Paletten-Tausch.
 
 ```sh
 python3 tools/sprites/make_hilde.py      # braucht Pillow
+python3 tools/sprites/make_bruno.py
 godot --headless --path . --script res://tools/generate_data.gd
 ```
 
 - `tools/sprites/make_hilde.py` zeichnet Hilde aus Körperteilen und Posen
   (96x96 pro Bild, Fußpunkt 48/92) und schreibt `assets/sprites/hilde.png`
   sowie `hilde.json` (Animationstabelle, Kostümfarben).
+- `tools/sprites/make_bruno.py` macht dasselbe für Bruno, den Zirkusgorilla
+  (128x128, Fußpunkt 64/124, Senffarbene Strickjacke als Kostümfarbe, eigene
+  Animationen für Stampfer, Katapult, Arie, Umarmung und Riesenschwung).
+- `tools/sprites/pixel_kit.py` enthält das Gemeinsame: Teile-Leinwand mit
+  Schattierung und Umriss, Gelenke, liegende Posen und das Schreiben von
+  Sheet und JSON. Neue Figuren brauchen nur Materialien, Zeichenfunktion und
+  Posen.
 - `generate_data.gd` macht daraus `data/sprites/hilde_sprite.tres`
   (`SpriteSheetData`) und legt fest, welcher Angriff welche Animation nutzt.
 - `SpriteSheetData.frame_for(fighter)` wählt das Bild aus dem Zustand der

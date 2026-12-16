@@ -1,0 +1,28 @@
+{
+ "frame_size": [128, 128],
+ "columns": 10,
+ "origin": [64, 124],
+ "swap_colors": ["ecca6e", "cca048", "966c2e"],
+ "anims": {
+  "idle": [0, 6, 5],
+  "walk": [6, 8, 9],
+  "jump": [14, 2, 1],
+  "land": [16, 1, 1],
+  "attack": [17, 3, 1],
+  "attack_up": [20, 3, 1],
+  "attack_down": [23, 3, 1],
+  "air": [26, 1, 1],
+  "stomp": [27, 3, 1],
+  "catapult": [30, 3, 1],
+  "aria": [33, 2, 6],
+  "hurt": [35, 2, 1],
+  "launched": [37, 2, 1],
+  "down": [39, 1, 1],
+  "getup": [40, 2, 1],
+  "dodge": [42, 1, 1],
+  "grab": [43, 1, 1],
+  "hug": [44, 3, 1],
+  "swing": [47, 3, 1],
+  "taunt": [50, 2, 8]
+ }
+}

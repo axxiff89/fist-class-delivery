@@ -2438,8 +2438,13 @@ func _anim_of(sheet: SpriteSheetData, frame: int) -> StringName:
 
 
 func test_hilde_sprite_sheet_is_complete() -> void:
-	var sheet := hilde.sprite
-	_check(sheet != null and sheet.texture != null, "Oma Hilde hat ein Sprite-Sheet")
+	for h in [hilde, bruno]:
+		_check_sprite_sheet(h)
+
+
+func _check_sprite_sheet(h: FighterData) -> void:
+	var sheet := h.sprite
+	_check(sheet != null and sheet.texture != null, "%s hat ein Sprite-Sheet" % h.display_name)
 	if sheet == null or sheet.texture == null:
 		return
 	var rows := sheet.texture.get_height() / sheet.frame_size.y
@@ -2513,9 +2518,16 @@ func test_hilde_view_uses_sprite() -> void:
 	var w2 := _hero_world(bruno)
 	bruno_view.fighter = w2.players[0]
 	bruno_view.sync()
-	_check(bruno_view.sprite == null, "Bruno bleibt vorerst Platzhalter")
+	_check(bruno_view.sprite != null and bruno_view.sprite.region_rect.size == Vector2(bruno.sprite.frame_size),
+			"Bruno als Sprite mit eigener Bildgröße")
+	var dex_view := FighterView.new()
+	var w3 := _hero_world(dex)
+	dex_view.fighter = w3.players[0]
+	dex_view.sync()
+	_check(dex_view.sprite == null, "Dex bleibt vorerst Platzhalter")
 	view.free()
 	bruno_view.free()
+	dex_view.free()
 
 
 # --- Sound --------------------------------------------------------------------

@@ -561,6 +561,16 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 		_costume(&"frack", "Zirkusfrack", 60, Color("8a2a3a")),
 		_costume(&"smoking", "Opern-Smoking", 120, Color("2a2a3a")),
 	])
+	bruno.sprite = _sprite_sheet("bruno", {
+		&"bruno_fin_up": &"attack_up",
+		&"bruno_fin_down": &"attack_down",
+		&"bruno_belly_flop": &"air",
+		&"bruno_ground_stomp": &"stomp",
+		&"bruno_circus_catapult": &"catapult",
+		&"bruno_super_aria": &"aria",
+		&"bruno_bear_hug": &"hug",
+		&"bruno_giant_swing": &"swing",
+	})
 	_save(bruno, "res://data/fighters/hero_bruno.tres")
 
 	# Dex "Dash" Dorado, 79: Fahrradkurier, Allrounder. Kick-Combos mit
