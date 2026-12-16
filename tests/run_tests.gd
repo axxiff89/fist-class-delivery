@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_story_texts_translated", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2236,6 +2236,14 @@ func test_menu_flow() -> void:
 	main.router.slot_device[0] = InputRouter.KEYBOARD
 	main.menus.lobby_slots[0] = {"hero": 1, "costume": 0, "ready": true, "prev": 0}
 	main._start_game()
+	_check(main.screen == main.Screen.CUTSCENE and main.cutscene.is_playing(), "Erst die Zwischenszene im Haus Abendrot")
+	var t0: int = main.world.tick_count
+	main._physics_process(1.0 / 60.0)
+	_check(main.world.tick_count == t0, "Während der Szene steht das Spiel")
+	main.cutscene.advance()  # erste Zeile fertig schreiben
+	main.cutscene.advance()  # nächste Zeile
+	_check(main.cutscene.index == 1, "Angriff blättert weiter")
+	main.cutscene.skip()
 	_check(main.screen == main.Screen.PLAYING and main.world.players[0] != null, "Spiel startet mit Spieler 1")
 	_check(main.world.players[0] != null and main.world.players[0].data.display_name == "Bruno", "Mit dem gewählten Helden")
 	main._pause(true)
@@ -2255,12 +2263,28 @@ func test_menu_flow() -> void:
 	_check(main.screen == main.Screen.PLAYING and main.world.players[0].lives == World.START_LIVES, "Weitermachen")
 	main._physics_process(1.0 / 60.0)
 	_check(main.audio.current_music == &"level", "Im Level läuft die Level-Musik")
+	main._play_cutscene(Story.OUTRO, main._finish_level)
+	_check(main.screen == main.Screen.CUTSCENE and main.cutscene.lines == Story.OUTRO, "Nach dem Boss: Abschluss-Szene")
+	for i in Story.OUTRO.size() * 2:
+		main.cutscene.advance()
+	_check(main.screen == main.Screen.RESULTS, "danach die Ergebnisse")
 	main._on_menu("to_title")
 	_check(main.screen == main.Screen.TITLE and main.world.player_count() == 0, "Zurück zum Titel")
 	main._physics_process(1.0 / 60.0)
 	_check(main.audio.current_music == &"menu", "Auf dem Titel die Menü-Musik")
 	main.queue_free()
 	I18n.setup("de")
+
+
+func test_story_texts_translated() -> void:
+	for scene in [Story.INTRO, Story.OUTRO]:
+		for line in scene:
+			_check(Story.NAMES.has(line.who), "Sprecher %s bekannt" % line.who)
+			_check(I18n.EN.has(line.text), "englisch: %s" % line.text.left(30))
+	for k in Story.FRITZ_LINES:
+		for t in Story.FRITZ_LINES[k]:
+			_check(I18n.EN.has(t), "Fritz englisch: %s" % t.left(30))
+	_check(Story.fritz_line(&"hit", 7) != "" and Story.fritz_line(&"gibtsnicht", 0) == "", "Sprüche auswählbar")
 
 
 # --- Die drei Helden ------------------------------------------------------------
