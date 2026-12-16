@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2638,6 +2638,24 @@ func test_feedback_settings_saved() -> void:
 	var q := Progress.load_from(path)
 	_check(q.screen_shake == 0 and not q.damage_numbers, "Wackeln und Schadenszahlen werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- Balance Bruno ------------------------------------------------------------------
+
+func test_bruno_thick_fur() -> void:
+	var w := _hero_world(bruno)
+	var p := w.players[0]
+	p.damage_taken_percent = 100
+	var atk := AttackData.new()
+	atk.damage = 20
+	p.take_hit(p, atk, 1)  # Geschoss/Maschine: attacker == self
+	_check(p.hp == p.max_hp - 13, "Paket macht Bruno nur 65 %% (%d)" % (p.max_hp - p.hp))
+	var hp_before := p.hp
+	var d := _dummy(w, p.x + 30 * FP, p.y)
+	p.state = Fighter.State.IDLE
+	p.take_hit(d, atk, 1)
+	_check(hp_before - p.hp == 20, "Schläge treffen voll")
+	_check(bruno.max_hp == 175 and bruno.body_width == 34, "mehr Energie, schmalere Trefferfläche")
 
 
 # --- Tastenbelegung ----------------------------------------------------------------

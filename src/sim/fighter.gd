@@ -1007,6 +1007,9 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 		damage = damage * BUFF_DAMAGE_PERCENT / 100
 	if data.damage_percent < 100 and damage > 0:
 		damage = maxi(1, damage * data.damage_percent / 100)
+	# Geschosse und Maschinen treffen mit attacker == self
+	if attacker == self and data.hazard_damage_percent < 100 and damage > 0:
+		damage = maxi(1, damage * data.hazard_damage_percent / 100)
 	if damage_taken_percent < 100 and damage > 0:
 		damage = maxi(1, damage * damage_taken_percent / 100)
 	if fragile and damage > 0:

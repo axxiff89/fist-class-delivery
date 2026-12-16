@@ -24,7 +24,7 @@ var all_scenarios := [
 	{"name": "Hilde + Bruno", "heroes": [0, 1], "skill": 35},
 	{"name": "Alle drei", "heroes": [0, 1, 2], "skill": 35},
 ]
-var seeds := [1, 2, 3]
+var seeds := [1, 2, 3] if OS.get_cmdline_user_args().size() < 3 else range(1, int(OS.get_cmdline_user_args()[2]) + 1)
 
 
 func _initialize() -> void:
