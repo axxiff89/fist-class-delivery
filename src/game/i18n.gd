@@ -117,6 +117,7 @@ const EN := {
 	"Plus-Abo aktiviert!": "Plus plan activated!",
 	"AB INS HOCHREGAL!": "UP THE HIGH RACK!",
 	"VON HINTEN!": "FROM BEHIND!",
+	"LIEFERAUFTRÄGE – Bonus-Trinkgeld": "DELIVERY ORDERS – bonus tips",
 	"Gabeln blocken – von hinten angreifen!": "Forks block – attack from behind!",
 	"KAFFEEPAUSE!": "COFFEE BREAK!",
 	"WUTANFALL!": "TANTRUM!",

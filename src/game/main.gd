@@ -74,6 +74,7 @@ func _reset() -> void:
 	world.load_level(LEVEL)
 	_results_shown = false
 	hud.results.clear()
+	hud.show_orders()
 	if audio != null:
 		audio.reset()
 	for v in views.values():
@@ -220,6 +221,7 @@ func _finish_level() -> void:
 	_results_shown = true
 	var res := progress.award(world, heroes)
 	progress.save()
+	effects.clear()
 	hud.show_results(res, progress.tips)
 	screen = Screen.RESULTS
 	menus.show_results_buttons()
