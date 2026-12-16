@@ -25,7 +25,28 @@ func clear() -> void:
 
 
 func add_label(pos: Vector2, text: String, color: Color, size: int = 14) -> void:
-	_labels.append({"pos": pos, "t": 0, "text": text, "color": color, "size": size})
+	_labels.append({"pos": free_label_pos(pos, text, size), "t": 0, "text": text, "color": color, "size": size})
+
+
+## Neue Texte nicht über frische alte legen: so weit nach oben stapeln, bis
+## sie sich nicht mehr überdecken.
+func free_label_pos(pos: Vector2, text: String, size: int) -> Vector2:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	for attempt in 6:
+		var blocked := false
+		for l in _labels:
+			if l.t > 30:
+				continue  # verblasst gleich
+			var lw := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.size).x
+			var lpos: Vector2 = l.pos - Vector2(0, mini(l.t, 16))
+			if absf(lpos.x - pos.x) < (lw + w) / 2 + 2 and absf(lpos.y - pos.y) < (l.size + size) / 2 + 1:
+				blocked = true
+				pos.y = lpos.y - (l.size + size) / 2 - 2
+				break
+		if not blocked:
+			break
+	return pos
 
 
 func add_parry(pos: Vector2) -> void:

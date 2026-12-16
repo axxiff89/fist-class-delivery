@@ -49,6 +49,23 @@ func step() -> void:
 		alive = false
 
 
+## Wo das Geschoss den Boden erreicht ([x, y] in Subpixeln), wenn nichts
+## dazwischenkommt. Für die Vorwarnung; ändert nichts am Zustand.
+func predict_landing() -> Vector2i:
+	var px := x
+	var py := y
+	var ph := h
+	var pvh := vh
+	for i in MAX_AGE - age:
+		if ph <= 0:
+			break
+		px += vx
+		py += vy
+		ph += pvh
+		pvh -= gravity
+	return Vector2i(px, py)
+
+
 ## Zurück zum Werfer (oder einfach weg, wenn es den nicht mehr gibt).
 func reflect(by: Fighter, target: Fighter) -> void:
 	team = by.team

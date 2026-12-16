@@ -103,7 +103,7 @@ Lebensleiste, kurz unverwundbar, Leiste unten mit Phasen-Markierungen):
    HINTEN!“). Funken an den Gabeln kündigen die Ramme an; danach steht er
    gut 40 Frames still und ist von der Seite verwundbar.
 2. **Hochregal:** fährt hoch an den Bildrand, lässt Kisten genau über einem
-   Spieler fallen (Schatten beachten, oder die Kiste zu ihm zurückschlagen)
+   Spieler fallen (roter Ring am Landepunkt, oder die Kiste zu ihm zurückschlagen)
    und ruft alle neun Sekunden Packer zur Verstärkung. Nach sechs Kisten ohne
    Treffer macht er „KAFFEEPAUSE!“: fünf Sekunden unten am Boden, angreifbar.
 3. **Zu Fuß:** Stapler kaputt, Fritz kämpft mit dem Klemmbrett-Combo. Jetzt
@@ -159,11 +159,15 @@ aber das Trinkgeld des Levels; alternativ Neu starten oder Zum Titel.
   +20 Lebensenergie, Stufe 3 **Paketschleuder** (Spezial + oben), Stufe 4
   zweites Segment der Super-Leiste. Als Daten in `FighterData.level_ups`.
 - **Trinkgeld:** 2 pro K.o., 50 für den Boss, Extra für **Lieferaufträge**
-  (ein Abschnitt ohne Schaden, 20er-Combo, 5 Gegner aufs Förderband).
+  (ein Abschnitt ohne Schaden, 20er-Combo, 5 Gegner aufs Förderband). Zu
+  Levelbeginn stehen sie einige Sekunden groß oben im Bild.
 - Damit kauft man **Kostüme** (2 pro Held) und den Modifikator
   **Zerbrechliche Ware** (jeder Treffer tödlich, Boss nimmt dreifachen
   Schaden). Kaufen im **Laden** im Titelmenü.
 - Combo-Zähler mit Wertung D bis S, Ergebnisbildschirm am Levelende.
+- Feindliche Geschosse (Kisten, Pakete, Paletten) zeigen ihren Landepunkt
+  mit einem blinkenden roten Ring (`Projectile.predict_landing`). Effekt-Texte,
+  die gleichzeitig entstehen, stapeln sich statt sich zu überdecken.
 - Gespeichert wird in `user://progress.cfg` (`src/meta/progress.gd`). Der
   Fortschritt baut vor dem Level nur die `FighterData`, die Simulation bleibt
   deterministisch.

@@ -16,6 +16,9 @@ var levels: Array[int] = [1, 1, 1, 1]
 ## Ergebnisbildschirm (leer = keiner).
 var results: Array[Dictionary] = []
 var _results_tips := 0
+## Lieferaufträge zu Levelbeginn groß zeigen, Restdauer in Frames.
+var _orders_t := 0
+const ORDERS_INTRO_FRAMES := 420
 
 const RANKS := [[35, "S"], [20, "A"], [10, "B"], [5, "C"], [2, "D"]]
 
@@ -30,6 +33,10 @@ static func combo_rank(hits: int) -> String:
 		if hits >= r[0]:
 			return r[1]
 	return ""
+
+
+func show_orders() -> void:
+	_orders_t = ORDERS_INTRO_FRAMES
 
 
 func show_banner(text: String) -> void:
@@ -93,6 +100,10 @@ func _draw() -> void:
 			draw_string(font, Vector2(x + 4, 68), tr("%d TREFFER %s") % [p.combo_hits, combo_rank(p.combo_hits)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ffd23f"))
 
+	if not results.is_empty():
+		# Ergebnisbildschirm: nichts anderes darüber oder darunter zeichnen
+		_draw_results(font)
+		return
 	# Boss-Leiste unten
 	var boss := world.boss
 	if boss != null and boss.is_alive():
@@ -113,11 +124,24 @@ func _draw() -> void:
 		if world.level_phase == World.LevelPhase.ADVANCE and (world.tick_count / 20) % 2 == 0:
 			draw_string(font, Vector2(560, 190), tr("LOS ▶"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd23f"))
 	# Lieferaufträge, solange man zur nächsten Arena läuft
-	if sec != null and world.level_phase == World.LevelPhase.ADVANCE:
+	if sec != null and world.level_phase == World.LevelPhase.ADVANCE and _orders_t == 0:
 		for i in world.level.orders.size():
 			var done := world.orders_done[i]
 			draw_string(font, Vector2(8, 300 + i * 12), "%s %s" % ["[x]" if done else "[ ]", tr(world.level.orders[i].text)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("7cc46a") if done else Color(1, 1, 1, 0.75))
+	if _orders_t > 0 and world.level != null and not world.level.orders.is_empty():
+		_orders_t -= 1
+		var a := minf(1.0, _orders_t / 30.0)
+		var n := world.level.orders.size()
+		var box := Rect2(150, 54, 340, 26 + n * 13)
+		draw_rect(box, Color(0.05, 0.03, 0.1, 0.75 * a))
+		draw_rect(box, Color(1, 0.82, 0.25, 0.6 * a), false, 1.0)
+		draw_string(font, Vector2(box.position.x, 68), tr("LIEFERAUFTRÄGE – Bonus-Trinkgeld"),
+				HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 11, Color(1, 0.82, 0.25, a))
+		for i in n:
+			var o = world.level.orders[i]
+			draw_string(font, Vector2(box.position.x + 12, 84 + i * 13), "[ ] %s (+%d)" % [tr(o.text), o.tips],
+					HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 24, 10, Color(1, 1, 1, 0.9 * a))
 	if _banner_t > 0:
 		_banner_t -= 1
 		var alpha := minf(1.0, _banner_t / 30.0)
@@ -131,8 +155,6 @@ func _draw() -> void:
 	if flash > 0:
 		flash -= 1
 		draw_rect(Rect2(0, 0, 640, 360), Color(1, 1, 1, 0.08 * flash))
-	if not results.is_empty():
-		_draw_results(font)
 	if paused:
 		draw_string(font, Vector2(0, 180), tr("PAUSE"), HORIZONTAL_ALIGNMENT_CENTER, 640, 24, Color.WHITE)
 
@@ -147,13 +169,15 @@ func _heart(pos: Vector2, color: Color) -> void:
 
 
 func _draw_results(font: Font) -> void:
-	draw_rect(Rect2(40, 50, 560, 260), Color(0.05, 0.03, 0.1, 0.9))
-	draw_string(font, Vector2(40, 76), tr("LIEFERUNG ABGESCHLOSSEN"), HORIZONTAL_ALIGNMENT_CENTER, 560, 18, Color("ffd23f"))
+	draw_rect(Rect2(0, 0, 640, 360), Color(0.05, 0.03, 0.1, 0.55))
+	draw_rect(Rect2(40, 48, 560, 262), Color(0.05, 0.03, 0.1, 0.95))
+	draw_string(font, Vector2(40, 72), tr("LIEFERUNG ABGESCHLOSSEN"), HORIZONTAL_ALIGNMENT_CENTER, 560, 18, Color("ffd23f"))
 	var col_w := 560 / maxi(results.size(), 1)
 	for i in results.size():
 		var r: Dictionary = results[i]
 		var st: PlayerStats = r.stats
 		var x := 40 + i * col_w + 12
+		var w := col_w - 20
 		var c := FighterView.PLAYER_COLORS[r.slot]
 		var lines := [
 			"P%d %s" % [r.slot + 1, tr(r.hero)],
@@ -163,26 +187,46 @@ func _draw_results(font: Font) -> void:
 			tr("Erfahrung: +%d") % r.xp,
 			tr("Trinkgeld: +%d") % r.tips,
 		]
+		var y := 94
 		for k in lines.size():
-			draw_string(font, Vector2(x, 100 + k * 14), lines[k], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 10,
-					c if k == 0 else Color.WHITE)
+			y = _wrapped(font, lines[k], x, y, w, 10, 12, c if k == 0 else Color.WHITE)
+		y += 6
 		var lvl_text := tr("Stufe %d") % r.level
 		if r.level > r.old_level:
 			lvl_text = tr("STUFE %d ERREICHT!") % r.level
-		draw_string(font, Vector2(x, 194), lvl_text, HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 12, Color("7cc46a"))
+		y = _wrapped(font, lvl_text, x, y, w, 12, 14, Color("7cc46a"))
 		var next := Progress.xp_to_next(r.total_xp)
 		if next > 0:
-			draw_string(font, Vector2(x, 208), tr("noch %d bis Stufe %d") % [next, r.level + 1], HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color(1, 1, 1, 0.6))
+			y = _wrapped(font, tr("noch %d bis Stufe %d") % [next, r.level + 1], x, y, w, 9, 11, Color(1, 1, 1, 0.6))
 		for k in r.unlocked.size():
-			draw_string(font, Vector2(x, 222 + k * 12), tr(r.unlocked[k]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 16, 9, Color("ffd23f"))
+			y = _wrapped(font, tr(r.unlocked[k]), x, y + 2, w, 9, 11, Color("ffd23f"))
 	if world.level != null:
+		draw_line(Vector2(52, 246), Vector2(588, 246), Color(1, 1, 1, 0.15))
 		for i in world.level.orders.size():
 			var done := world.orders_done[i]
-			draw_string(font, Vector2(56, 262 + i * 12), "%s %s (+%d)" % ["[x]" if done else "[ ]",
-					tr(world.level.orders[i].text), world.level.orders[i].tips], HORIZONTAL_ALIGNMENT_LEFT, -1, 9,
+			draw_string(font, Vector2(56, 260 + i * 12), "%s %s (+%d)" % ["[x]" if done else "[ ]",
+					tr(world.level.orders[i].text), world.level.orders[i].tips], HORIZONTAL_ALIGNMENT_LEFT, 380, 9,
 					Color("7cc46a") if done else Color(1, 1, 1, 0.6))
 	if world.continues > 0:
-		draw_string(font, Vector2(56, 300), tr("Weitergemacht: %d× (Trinkgeld halbiert)") % world.continues,
+		draw_string(font, Vector2(56, 302), tr("Weitergemacht: %d× (Trinkgeld halbiert)") % world.continues,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("e06fa8"))
-	draw_string(font, Vector2(40, 300), tr("Trinkgeld gesamt: %d") % _results_tips,
+	draw_string(font, Vector2(40, 302), tr("Trinkgeld gesamt: %d") % _results_tips,
 			HORIZONTAL_ALIGNMENT_RIGHT, 548, 10, Color("ffd23f"))
+
+
+## Text mit Zeilenumbruch in einer Spalte; gibt die nächste freie Zeile zurück.
+func _wrapped(font: Font, text: String, x: int, y: int, width: int, size: int, line_h: int, color: Color) -> int:
+	var words := text.split(" ")
+	var line := ""
+	for word in words:
+		var test := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+			y += line_h
+			line = word
+		else:
+			line = test
+	if line != "":
+		draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+		y += line_h
+	return y

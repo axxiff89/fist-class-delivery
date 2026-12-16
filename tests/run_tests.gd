@@ -113,6 +113,7 @@ func _initialize() -> void:
 		"test_boss_phase_two_on_shelf",
 		"test_boss_crate_lands_on_player",
 		"test_boss_crate_can_be_reflected",
+		"test_projectile_landing_prediction",
 		"test_solo_player_takes_less_damage",
 		"test_solo_waves_are_smaller",
 		"test_enemy_hp_scales_with_players",
@@ -1228,6 +1229,25 @@ func test_drone_package_hits_player() -> void:
 			spawned = true
 	_check(spawned, "Drohne wirft ein Paket")
 	_check(p.hp == p.data.max_hp - drone.combo_start.projectile_impact.damage, "Paket trifft den Spieler")
+
+
+func test_projectile_landing_prediction() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.x = 100 * FP  # aus dem Weg
+	var d := _drone_at(w, 400 * FP, 300 * FP, -1)
+	d.start_attack(drone.combo_start)
+	var predicted := Vector2i(-1, -1)
+	var tracked: Projectile = null
+	for i in 200:
+		w.tick([0, 0, 0, 0])
+		if tracked == null and not w.projectiles.is_empty():
+			tracked = w.projectiles[0]
+			predicted = tracked.predict_landing()
+		if tracked != null and (tracked.h <= 0 or not tracked.alive or not tracked in w.projectiles):
+			break
+	var landed := Vector2i(tracked.x, tracked.y) if tracked != null else Vector2i(-2, -2)
+	_check(predicted == landed, "Vorwarnung zeigt den echten Landepunkt (%s / %s)" % [predicted, landed])
 
 
 func test_package_can_be_reflected() -> void:
