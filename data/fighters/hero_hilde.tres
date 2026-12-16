@@ -29,17 +29,31 @@ price = 120
 color = Color(0.8901961, 0.78431374, 0.41568628, 1)
 
 [sub_resource type="Resource" id="Resource_c638v"]
+script = ExtResource("3_uohbh")
+id = &"dimension"
+display_name = "Dimensionsreisende"
+price = 180
+color = Color(0.18431373, 0.6392157, 0.6039216, 1)
+
+[sub_resource type="Resource" id="Resource_e4apv"]
+script = ExtResource("3_uohbh")
+id = &"punk"
+display_name = "Punk-Oma"
+price = 260
+color = Color(0.47843137, 0.22745098, 0.6039216, 1)
+
+[sub_resource type="Resource" id="Resource_m0wg7"]
 script = ExtResource("5_6fcvo")
 text = "+20 Lebensenergie"
 max_hp_bonus = 20
 
-[sub_resource type="Resource" id="Resource_e4apv"]
+[sub_resource type="Resource" id="Resource_26uhn"]
 script = ExtResource("5_6fcvo")
 level = 3
 text = "Neuer Move: Handtaschen-Propeller (Spezial + oben)"
 special_up = ExtResource("6_3ufo0")
 
-[sub_resource type="Resource" id="Resource_m0wg7"]
+[sub_resource type="Resource" id="Resource_y1m03"]
 script = ExtResource("5_6fcvo")
 level = 4
 text = "Zweites Segment der Super-Leiste"
@@ -64,8 +78,8 @@ air_attack = ExtResource("1_m8xir")
 special = ExtResource("9_lkoep")
 super_attack = ExtResource("11_c60lf")
 parry_counter = ExtResource("7_j0uuo")
-level_ups = Array[ExtResource("5_6fcvo")]([SubResource("Resource_c638v"), SubResource("Resource_e4apv"), SubResource("Resource_m0wg7")])
-costumes = Array[ExtResource("3_uohbh")]([SubResource("Resource_g8xx6"), SubResource("Resource_n3vvy")])
+level_ups = Array[ExtResource("5_6fcvo")]([SubResource("Resource_m0wg7"), SubResource("Resource_26uhn"), SubResource("Resource_y1m03")])
+costumes = Array[ExtResource("3_uohbh")]([SubResource("Resource_g8xx6"), SubResource("Resource_n3vvy"), SubResource("Resource_c638v"), SubResource("Resource_e4apv")])
 can_coop = true
 team_throw_attack = ExtResource("12_p5lhj")
 can_dodge = true

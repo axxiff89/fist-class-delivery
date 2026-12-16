@@ -20,6 +20,7 @@ const FRITZ: Array[FighterData] = [
 	preload("res://data/fighters/fritz_3_foot.tres"),
 ]
 const LEVEL: LevelData = preload("res://data/levels/distribution_center.tres")
+const PUDDING_ITEM: ItemData = preload("res://data/items/pudding.tres")
 const SEED := 20261215
 
 var world: World
@@ -97,6 +98,7 @@ func _reset() -> void:
 	world.wave_extras.assign([BOT, DRONE, SELLER])
 	world.boss_phases.assign(FRITZ)
 	world.modifier_fragile = &"fragile" in progress.active_modifiers
+	progress.apply_upgrades(world, PUDDING_ITEM)
 	world.load_level(LEVEL)
 	_results_shown = false
 	hud.results.clear()
@@ -472,7 +474,7 @@ func _on_menu(act: String) -> void:
 			else:
 				progress.select_costume(hero, id)
 			progress.save()
-			menus.show_shop()
+			menus.show_shop("costumes", act)
 		"modifier":
 			var id := StringName(parts[1])
 			if not id in progress.owned_modifiers:
@@ -480,7 +482,14 @@ func _on_menu(act: String) -> void:
 			else:
 				progress.set_modifier(id, not id in progress.active_modifiers)
 			progress.save()
-			menus.show_shop()
+			menus.show_shop("extras", act)
+		"upgrade":
+			if progress.buy_upgrade(StringName(parts[1])):
+				audio.play(&"coin")
+				progress.save()
+			menus.show_shop("house", act)
+		"shop_page":
+			menus.show_shop(parts[1], act)
 		"language":
 			progress.language = "en" if TranslationServer.get_locale().begins_with("de") else "de"
 			I18n.setup(progress.language)

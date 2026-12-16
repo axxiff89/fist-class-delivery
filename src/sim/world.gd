@@ -86,6 +86,13 @@ var players: Array[Fighter] = [null, null, null, null]
 var brains: Array[EnemyBrain] = []
 var projectiles: Array[Projectile] = []
 var items: Array[Item] = []
+## Hausverbesserungen (vor dem Start gesetzt, siehe Progress.apply_upgrades)
+var extra_lives: int = 0
+var bonus_item: ItemData
+var item_bonus_uses: int = 0
+var meter_percent: int = 100
+var drop_bonus: int = 0
+var start_meter_percent: int = 0
 ## Linker Bildrand in Subpixeln.
 var camera_x: int = 0
 ## Restdauer der Zeitlupe (Ticks).
@@ -151,7 +158,10 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 	_next_id += 1
 	f.slot = slot
 	f.fragile = modifier_fragile
-	f.lives = START_LIVES
+	f.lives = START_LIVES + extra_lives
+	f.meter_percent = meter_percent
+	if start_meter_percent > 0 and data.super_attack != null:
+		f.super_meter = Fighter.SUPER_MAX * start_meter_percent / 100
 	players[slot] = f
 	if stats[slot] == null:
 		stats[slot] = PlayerStats.new()
@@ -526,6 +536,8 @@ func _check_juggle(a: Fighter, t: Fighter) -> void:
 func spawn_item(d: ItemData, px: int, py: int, ph: int = 0) -> Item:
 	var it := Item.new(_next_id, d, px, py, ph)
 	_next_id += 1
+	if d.uses > 0:
+		it.uses += item_bonus_uses
 	items.append(it)
 	return it
 
@@ -727,7 +739,7 @@ func continue_game() -> void:
 	for p in players:
 		if p == null:
 			continue
-		p.lives = START_LIVES
+		p.lives = START_LIVES + extra_lives
 		if p.state in [Fighter.State.DEAD, Fighter.State.DOWNED, Fighter.State.KNOCKDOWN] or p.hp <= 0:
 			p.respawn_from_downed()
 	events.append({"type": "continue", "x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
@@ -905,10 +917,14 @@ func _enter_section(i: int) -> void:
 	var s := current_section()
 	# Gegenstände in der Arena verteilen (vorne, mittig, hinten abwechselnd)
 	var ax := arena_x()
-	for k in s.items.size():
-		var ix := ax + VIEW_W * (k + 1) / (s.items.size() + 1)
+	var placed: Array[ItemData] = []
+	placed.assign(s.items)
+	if bonus_item != null:
+		placed.append(bonus_item)
+	for k in placed.size():
+		var ix := ax + VIEW_W * (k + 1) / (placed.size() + 1)
 		var iy := FLOOR_MIN_Y + (FLOOR_MAX_Y - FLOOR_MIN_Y) * (1 + (k % 3)) / 4
-		spawn_item(s.items[k], ix, iy)
+		spawn_item(placed[k], ix, iy)
 	events.append({"type": "section_enter", "index": i, "title": s.title,
 		"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
 
@@ -1049,7 +1065,7 @@ func credit_ko(t: Fighter) -> void:
 	var st := stats[t.last_hit_by]
 	st.kos += 1
 	st.tips += TIP_BOSS if t == boss else TIP_PER_KO
-	if t.data.drop_item != null and t.data.drop_percent > 0 and rng.range_i(0, 99) < t.data.drop_percent:
+	if t.data.drop_item != null and t.data.drop_percent > 0 and rng.range_i(0, 99) < t.data.drop_percent + drop_bonus:
 		spawn_item(t.data.drop_item, t.x, t.y, maxi(t.h, 20 * FP)).vh = fp(2.0)
 	events.append({"type": "ko", "x": t.x, "y": t.y, "h": t.data.body_height * FP, "slot": t.last_hit_by, "fighter": t.id})
 

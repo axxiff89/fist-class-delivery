@@ -138,6 +138,8 @@ var grounded_timer: int = 0
 var last_damage: int = 0
 ## Gegenstand in der Hand (nur Helden).
 var held_item: Item
+## Super-Leisten-Aufbau in Prozent (Hausverbesserung Turbo-Hörgerät)
+var meter_percent: int = 100
 ## Für Doppelpack-Treffer: wer zuletzt getroffen hat und wann (Tick).
 var last_hitter_id: int = 0
 var last_hit_tick: int = -1000
@@ -238,6 +240,8 @@ func is_standing() -> bool:
 func add_meter(amount: int) -> void:
 	if data.super_attack == null:
 		return
+	if team == 0 and meter_percent != 100 and amount > 0:
+		amount = amount * meter_percent / 100
 	super_meter = clampi(super_meter + amount, 0, super_cap())
 
 

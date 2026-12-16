@@ -564,6 +564,8 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	hilde.costumes.assign([
 		_costume(&"rallye", "Rallye-Overall", 60, Color("d9453a")),
 		_costume(&"sonntag", "Sonntagsstaat", 120, Color("e3c86a")),
+		_costume(&"dimension", "Dimensionsreisende", 180, Color("2fa39a")),
+		_costume(&"punk", "Punk-Oma", 260, Color("7a3a9a")),
 	])
 	hilde.sprite = _sprite_sheet("hilde", {
 		&"hilde_fin_up": &"attack_up",
@@ -643,6 +645,8 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	bruno.costumes.assign([
 		_costume(&"frack", "Zirkusfrack", 60, Color("8a2a3a")),
 		_costume(&"smoking", "Opern-Smoking", 120, Color("2a2a3a")),
+		_costume(&"pyjama", "Pyjama", 180, Color("8fb8de")),
+		_costume(&"dschungel", "Dschungel-Tarnung", 260, Color("5a7a3a")),
 	])
 	bruno.sprite = _sprite_sheet("bruno", {
 		&"bruno_fin_up": &"attack_up",
@@ -719,6 +723,8 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	dex.costumes.assign([
 		_costume(&"monat", "Mitarbeiter des Monats", 60, Color("e0a82e")),
 		_costume(&"nacht", "Nachtkurier", 120, Color("2c3e6a")),
+		_costume(&"neon", "Retro-Neon", 180, Color("e05ab0")),
+		_costume(&"polar", "Polarexpress", 260, Color("dfe8f2")),
 	])
 	dex.sprite = _sprite_sheet("dex", {
 		&"dex_fin_up": &"attack_up",

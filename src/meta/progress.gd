@@ -15,7 +15,23 @@ const MODIFIERS := {
 	&"fragile": {"name": "Zerbrechliche Ware", "text": "Ein Treffer, alles kaputt. Auch du.", "price": 150},
 }
 
+## Hausverbesserungen von Haus Abendrot: drei Zweige mit je drei Stufen.
+## Eine Stufe braucht die vorige desselben Zweigs.
+const BRANCHES := ["Pflege", "Werkstatt", "Kiosk"]
+const UPGRADES := {
+	&"stockings": {"branch": 0, "tier": 1, "price": 60, "name": "Stützstrümpfe", "text": "+15 Energie für alle Helden."},
+	&"spare_pudding": {"branch": 0, "tier": 2, "price": 140, "name": "Notfallpudding", "text": "In jedem Abschnitt liegt ein Pudding mehr."},
+	&"second_wind": {"branch": 0, "tier": 3, "price": 260, "name": "Zweite Luft", "text": "Ein Leben mehr pro Level."},
+	&"oiled_joints": {"branch": 1, "tier": 1, "price": 80, "name": "Geölte Gelenke", "text": "Energie für Spezialangriffe lädt ein Viertel schneller."},
+	&"duct_tape": {"branch": 1, "tier": 2, "price": 140, "name": "Panzertape", "text": "Gegenstände halten 3 Schläge länger."},
+	&"hearing_aid": {"branch": 1, "tier": 3, "price": 260, "name": "Turbo-Hörgerät", "text": "Die Super-Leiste füllt sich 25 % schneller."},
+	&"piggy_bank": {"branch": 2, "tier": 1, "price": 100, "name": "Sparschwein", "text": "+20 % Trinkgeld."},
+	&"lost_found": {"branch": 2, "tier": 2, "price": 140, "name": "Fundbüro", "text": "Packer lassen öfter Pakete fallen (+15 %)."},
+	&"regulars": {"branch": 2, "tier": 3, "price": 260, "name": "Stammkundschaft", "text": "Start mit halb voller Super-Leiste."},
+}
+
 var tips: int = 0
+var owned_upgrades: Array[StringName] = []
 ## Held -> Erfahrung
 var hero_xp: Dictionary = {}
 ## Held -> gekaufte Kostüm-IDs
@@ -82,6 +98,10 @@ func build_hero(base: FighterData, costume: StringName = &"?") -> FighterData:
 			d.special_up = lu.special_up
 		if lu.super_segments > 0:
 			d.super_segments = lu.super_segments
+	if has_upgrade(&"stockings"):
+		d.max_hp += 15
+	if has_upgrade(&"oiled_joints"):
+		d.energy_regen_ticks = maxi(1, d.energy_regen_ticks * 3 / 4)
 	if costume == &"?":
 		costume = selected_costume.get(hero_key(base), &"")
 	var c := find_costume(base, costume) if owns_costume(base, costume) else null
@@ -120,6 +140,44 @@ func select_costume(base: FighterData, id: StringName) -> bool:
 	return true
 
 
+func has_upgrade(id: StringName) -> bool:
+	return id in owned_upgrades
+
+
+## Vorige Stufe desselben Zweigs (oder &"" für Stufe 1).
+static func upgrade_requirement(id: StringName) -> StringName:
+	var u: Dictionary = UPGRADES[id]
+	for other in UPGRADES:
+		if UPGRADES[other].branch == u.branch and UPGRADES[other].tier == u.tier - 1:
+			return other
+	return &""
+
+
+func can_buy_upgrade(id: StringName) -> bool:
+	if not UPGRADES.has(id) or has_upgrade(id) or tips < UPGRADES[id].price:
+		return false
+	var req := upgrade_requirement(id)
+	return req == &"" or has_upgrade(req)
+
+
+func buy_upgrade(id: StringName) -> bool:
+	if not can_buy_upgrade(id):
+		return false
+	tips -= UPGRADES[id].price
+	owned_upgrades.append(id)
+	return true
+
+
+## Hausverbesserungen, die im Level wirken, an die Welt geben (vor dem Start).
+func apply_upgrades(world: World, pudding: ItemData) -> void:
+	world.extra_lives = 1 if has_upgrade(&"second_wind") else 0
+	world.bonus_item = pudding if has_upgrade(&"spare_pudding") else null
+	world.item_bonus_uses = 3 if has_upgrade(&"duct_tape") else 0
+	world.meter_percent = 125 if has_upgrade(&"hearing_aid") else 100
+	world.drop_bonus = 15 if has_upgrade(&"lost_found") else 0
+	world.start_meter_percent = 50 if has_upgrade(&"regulars") else 0
+
+
 func buy_modifier(id: StringName) -> bool:
 	if not MODIFIERS.has(id) or id in owned_modifiers or tips < MODIFIERS[id].price:
 		return false
@@ -154,6 +212,8 @@ func award(world: World, heroes: Array) -> Array[Dictionary]:
 		hero_xp[key] = old_xp + gained
 		# Jedes Weitermachen halbiert das Trinkgeld dieses Levels.
 		var earned := st.tips >> mini(world.continues, 8)
+		if has_upgrade(&"piggy_bank"):
+			earned = earned * 120 / 100
 		tips += earned
 		var old_lvl := level_for_xp(old_xp)
 		var new_lvl := level_for_xp(old_xp + gained)
@@ -174,6 +234,7 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("costumes", "owned", owned_costumes)
 	cfg.set_value("costumes", "selected", selected_costume)
 	cfg.set_value("modifiers", "owned", owned_modifiers)
+	cfg.set_value("upgrades", "owned", owned_upgrades)
 	cfg.set_value("modifiers", "active", active_modifiers)
 	cfg.set_value("settings", "language", language)
 	cfg.set_value("settings", "fullscreen", fullscreen)
@@ -196,6 +257,7 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.owned_costumes = cfg.get_value("costumes", "owned", {})
 	p.selected_costume = cfg.get_value("costumes", "selected", {})
 	p.owned_modifiers.assign(cfg.get_value("modifiers", "owned", []))
+	p.owned_upgrades.assign(cfg.get_value("upgrades", "owned", []))
 	p.active_modifiers.assign(cfg.get_value("modifiers", "active", []))
 	p.language = cfg.get_value("settings", "language", "")
 	p.fullscreen = cfg.get_value("settings", "fullscreen", false)

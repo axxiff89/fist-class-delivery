@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_story_texts_translated", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_story_texts_translated", "test_feedback_settings_saved", "test_upgrade_tree", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2301,7 +2301,7 @@ func test_heroes_are_complete() -> void:
 		_check(d.combo_start != null and d.air_attack != null and d.special != null and d.super_attack != null,
 				"%s hat Combo, Luftangriff, Spezial und Super" % n)
 		_check(d.can_dodge and d.can_grab and d.can_coop and d.throw_attack != null, "%s kann ausweichen, greifen, Koop" % n)
-		_check(d.level_ups.size() == 3 and d.costumes.size() == 2, "%s hat 3 Stufen und 2 Kostüme" % n)
+		_check(d.level_ups.size() == 3 and d.costumes.size() == 4, "%s hat 3 Stufen und 4 Kostüme" % n)
 		var up_found := false
 		for lu in d.level_ups:
 			if lu.special_up != null:
@@ -2650,6 +2650,49 @@ func test_volume_settings() -> void:
 	var q := Progress.load_from(path)
 	_check(q.music_volume == 40 and q.sfx_volume == 0, "Lautstärken werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_upgrade_tree() -> void:
+	var p := Progress.new()
+	p.tips = 1000
+	_check(not p.buy_upgrade(&"spare_pudding"), "Stufe 2 erst nach Stufe 1")
+	_check(p.buy_upgrade(&"stockings") and p.tips == 940, "Stützstrümpfe für 60")
+	_check(p.buy_upgrade(&"spare_pudding") and p.buy_upgrade(&"second_wind"), "dann der ganze Zweig")
+	_check(not p.buy_upgrade(&"stockings"), "nicht doppelt")
+	p.tips = 10
+	_check(not p.buy_upgrade(&"oiled_joints"), "zu wenig Trinkgeld")
+	var path := "user://test_upgrades.cfg"
+	p.save(path)
+	var q := Progress.load_from(path)
+	_check(q.has_upgrade(&"second_wind") and q.owned_upgrades.size() == 3, "Verbesserungen gespeichert")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_check(q.build_hero(hilde).max_hp == hilde.max_hp + 15 + _level_hp(q, hilde), "Stützstrümpfe: +15 Energie")
+	for id in [&"oiled_joints", &"duct_tape", &"hearing_aid", &"piggy_bank", &"lost_found", &"regulars"]:
+		q.owned_upgrades.append(id)
+	var w := World.new(1)
+	var pudding: ItemData = load("res://data/items/pudding.tres")
+	q.apply_upgrades(w, pudding)
+	var hero_d := q.build_hero(hilde)
+	_check(hero_d.energy_regen_ticks < hilde.energy_regen_ticks, "Geölte Gelenke: schneller Energie")
+	var pl := w.add_player(0, hero_d)
+	_check(pl.lives == World.START_LIVES + 1, "Zweite Luft: ein Leben mehr")
+	_check(pl.super_meter == Fighter.SUPER_MAX / 2, "Stammkundschaft: halbe Super-Leiste")
+	w.load_level(level)
+	_check(w.items.size() == level.sections[0].items.size() + 1, "Notfallpudding liegt zusätzlich")
+	var walker := w.spawn_item(load("res://data/items/walker.tres"), 0, 0)
+	_check(walker.uses == walker.data.uses + 3, "Panzertape: 3 Schläge mehr")
+	pl.super_meter = 0
+	pl.add_meter(20)
+	_check(pl.super_meter == 25, "Turbo-Hörgerät: 25 % mehr Leiste")
+	_check(w.drop_bonus == 15, "Fundbüro")
+
+
+func _level_hp(p: Progress, base: FighterData) -> int:
+	var bonus := 0
+	for lu in base.level_ups:
+		if lu.level <= p.level_of(base):
+			bonus += lu.max_hp_bonus
+	return bonus
 
 
 func test_feedback_settings_saved() -> void:

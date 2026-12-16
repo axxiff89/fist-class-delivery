@@ -56,38 +56,94 @@ func show_title() -> void:
 	])
 
 
-func show_shop() -> void:
+## Laden mit drei Seiten: Kostüme, Hausverbesserungen (Freischaltbaum) und
+## Extras (Modifikatoren). focus: Aktion des Knopfs mit dem Fokus.
+func show_shop(page: String = "costumes", focus: String = "") -> void:
 	clear()
-	_dim(0.75)
-	_label(tr("LADEN"), Vector2(0, 30), 640, 22, YELLOW)
-	_label(tr("Trinkgeld: %d") % progress.tips, Vector2(0, 60), 640, 12, YELLOW)
+	_dim(0.8)
+	_label(tr("LADEN"), Vector2(0, 14), 640, 20, YELLOW)
+	_label(tr("Trinkgeld: %d") % progress.tips, Vector2(0, 40), 640, 12, YELLOW)
+	var tabs := [["costumes", tr("Kostüme")], ["house", tr("Haus Abendrot")], ["extras", tr("Extras")]]
+	var tab_entries := []
+	for t in tabs:
+		tab_entries.append([("▸ " if t[0] == page else "") + t[1], "shop_page:%s" % t[0]])
+	var info := _label("", Vector2(20, 316), 600, 10, Color(1, 1, 1, 0.75))
+	var tab_buttons := _grid(Vector2(110, 60), tab_entries, 3, 136, 6, focus, info)
 	var entries: Array = []
-	for hi in heroes.size():
-		var hero := heroes[hi]
-		for c in hero.costumes:
-			var state: String
-			if not progress.owns_costume(hero, c.id):
-				state = tr("%d Trinkgeld") % c.price
-			elif progress.selected_costume.get(Progress.hero_key(hero), &"") == c.id:
-				state = tr("angezogen")
-			else:
-				state = tr("gekauft")
-			entries.append(["%s: %s (%s)" % [tr(hero.display_name), tr(c.display_name), state],
-					"costume:%d:%s" % [hi, c.id]])
-	for id in Progress.MODIFIERS:
-		var m: Dictionary = Progress.MODIFIERS[id]
-		var state: String
-		if not id in progress.owned_modifiers:
-			state = tr("%d Trinkgeld") % m.price
-		else:
-			state = tr("an") if id in progress.active_modifiers else tr("aus")
-		entries.append(["%s (%s)" % [tr(m.name), state], "modifier:%s" % id])
-	entries.append([tr("Zurück"), "back"])
-	_buttons(Vector2(150, 80), entries, 340, 3)
-	var hint := tr("Kaufen, anziehen oder ein- und ausschalten: Enter / A")
-	_label(hint, Vector2(0, 300), 640, 9, Color(1, 1, 1, 0.6))
-	for id in Progress.MODIFIERS:
-		_label(tr(Progress.MODIFIERS[id].text), Vector2(0, 314), 640, 9, Color(1, 1, 1, 0.6))
+	match page:
+		"house":
+			for b in Progress.BRANCHES.size():
+				_label(tr(Progress.BRANCHES[b]), Vector2(84 + b * 186, 90), 150, 11, Color("7cc46a"))
+			for tier in [1, 2, 3]:
+				for b in Progress.BRANCHES.size():
+					for id in Progress.UPGRADES:
+						var u: Dictionary = Progress.UPGRADES[id]
+						if u.branch != b or u.tier != tier:
+							continue
+						var state: String
+						if progress.has_upgrade(id):
+							state = "✓"
+						elif Progress.upgrade_requirement(id) != &"" and not progress.has_upgrade(Progress.upgrade_requirement(id)):
+							state = "🔒"
+						else:
+							state = tr("%d TG") % u.price
+						entries.append(["%s  (%s)" % [tr(u.name), state], "upgrade:%s" % id, tr(u.text)])
+			_grid(Vector2(84, 108), entries, 3, 150, 12, focus, info)
+		"extras":
+			for id in Progress.MODIFIERS:
+				var m: Dictionary = Progress.MODIFIERS[id]
+				var state: String
+				if not id in progress.owned_modifiers:
+					state = tr("%d Trinkgeld") % m.price
+				else:
+					state = tr("an") if id in progress.active_modifiers else tr("aus")
+				entries.append(["%s (%s)" % [tr(m.name), state], "modifier:%s" % id, tr(m.text)])
+			_grid(Vector2(170, 108), entries, 1, 300, 4, focus, info)
+		_:
+			for hi in heroes.size():
+				var hero := heroes[hi]
+				for c in hero.costumes:
+					var state: String
+					if not progress.owns_costume(hero, c.id):
+						state = tr("%d TG") % c.price
+					elif progress.selected_costume.get(Progress.hero_key(hero), &"") == c.id:
+						state = tr("angezogen")
+					else:
+						state = tr("gekauft")
+					entries.append(["%s: %s (%s)" % [tr(hero.display_name), tr(c.display_name), state],
+							"costume:%d:%s" % [hi, c.id], tr("Kaufen, anziehen oder ausziehen: Enter / A")])
+			_grid(Vector2(40, 96), entries, 2, 276, 3, focus, info)
+	_grid(Vector2(250, 290), [[tr("Zurück"), "back", ""]], 1, 140, 4, focus, info)
+	if focus == "" and tab_buttons.size() > 0:
+		# Fokus auf die gewählte Seite, damit man direkt umschalten kann
+		for b in tab_buttons:
+			if b.text.begins_with("▸"):
+				b.call_deferred("grab_focus")
+
+
+## Knopfraster. entries: [Text, Aktion, Beschreibung]. Die Beschreibung des
+## fokussierten Knopfs erscheint in info. Gibt die Knöpfe zurück.
+func _grid(pos: Vector2, entries: Array, columns: int, width: int, gap: int, focus: String, info: Label) -> Array[Button]:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.position = pos
+	grid.add_theme_constant_override("h_separation", gap * 3)
+	grid.add_theme_constant_override("v_separation", gap)
+	_quiet_until = Engine.get_process_frames() + 2
+	_root.add_child(grid)
+	var out: Array[Button] = []
+	for e in entries:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size = Vector2(width, 22)
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 10)
+		var text: String = e[2] if e.size() > 2 else ""
+		b.focus_entered.connect(func(): info.text = text)
+		grid.add_child(b)
+		out.append(b)
+		if e[1] == focus:
+			b.call_deferred("grab_focus")
+	return out
 
 
 const SHAKE_NAMES := ["aus", "schwach", "normal"]
