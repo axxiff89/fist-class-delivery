@@ -60,9 +60,9 @@ func _check_phase(world: World) -> void:
 	if phases.size() < 3 or not f.is_alive():
 		return
 	var wanted := 1
-	if f.hp <= f.data.max_hp / 3:
+	if f.hp <= f.max_hp / 3:
 		wanted = 3
-	elif f.hp <= f.data.max_hp * 2 / 3:
+	elif f.hp <= f.max_hp * 2 / 3:
 		wanted = 2
 	if wanted <= phase:
 		return

@@ -142,12 +142,20 @@ auf (kurz unverwundbar), wer keins mehr hat, ist raus. Ist niemand mehr übrig:
 **Lieferung gescheitert**. Weitermachen gibt allen wieder 3 Leben, halbiert
 aber das Trinkgeld des Levels; alternativ Neu starten oder Zum Titel.
 
+### Schwierigkeit nach Spielerzahl
+
+- **Solo:** 20 % weniger Schaden und höchstens 3 Gegner je Welle.
+- **Koop:** Gegner haben je weiterem Spieler 40 % mehr Lebensenergie,
+  Fritz 60 % (`World.ENEMY_HP_PER_PLAYER`, `BOSS_HP_PER_PLAYER`).
+- Gegner suchen sich Angriffs- und Warteplätze immer im Bild; ist neben dem
+  Helden am Rand kein Platz, gehen sie auf die andere Seite.
+
 ### Fortschritt: Erfahrung, Stufen, Trinkgeld
 
 - **Erfahrung** pro Level: K.o. 10, Parade 15, Bandwurf/Versand je 5, Stilpunkte
   (jeder Treffer zählt so viel wie die laufende Combo, max. 20) / 10, dazu 40
   je erledigtem Lieferauftrag.
-- **Stufen** pro Held (Slice: 1 bis 4, ab 100/250/450 Erfahrung): Stufe 2
+- **Stufen** pro Held (Slice: 1 bis 4, ab 400/1200/2600 Erfahrung; ein Solo-Durchgang bringt etwa 600-800): Stufe 2
   +20 Lebensenergie, Stufe 3 **Paketschleuder** (Spezial + oben), Stufe 4
   zweites Segment der Super-Leiste. Als Daten in `FighterData.level_ups`.
 - **Trinkgeld:** 2 pro K.o., 50 für den Boss, Extra für **Lieferaufträge**

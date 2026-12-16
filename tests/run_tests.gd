@@ -113,6 +113,10 @@ func _initialize() -> void:
 		"test_boss_phase_two_on_shelf",
 		"test_boss_crate_lands_on_player",
 		"test_boss_crate_can_be_reflected",
+		"test_solo_player_takes_less_damage",
+		"test_solo_waves_are_smaller",
+		"test_enemy_hp_scales_with_players",
+		"test_enemy_does_not_strike_from_offscreen",
 		"test_boss_coffee_break_after_missed_crates",
 		"test_boss_crate_falls_slower",
 		"test_boss_charge_has_long_recovery",
@@ -211,7 +215,10 @@ func _check(cond: bool, msg: String) -> void:
 
 func _world_with_hero() -> World:
 	var w := World.new(42)
-	w.add_player(0, hero)
+	var p := w.add_player(0, hero)
+	# Ohne Solo-Hilfe, damit Schadenswerte genau prüfbar bleiben
+	# (die Hilfe hat eigene Tests).
+	p.damage_taken_percent = 100
 	return w
 
 
@@ -867,6 +874,68 @@ func test_taunt_interrupted_gives_no_taunt_meter() -> void:
 	_check(p.super_meter == packer.combo_start.damage / 2, "Unterbrochener Spott gibt nichts (war %d)" % p.super_meter)
 
 
+# --- Balance: Solo-Hilfe und Koop-Skalierung --------------------------------
+
+func test_solo_player_takes_less_damage() -> void:
+	var w := World.new(42)
+	var p := w.add_player(0, hero)
+	var d := _dummy(w, p.x + 200 * FP, p.y)
+	p.take_hit(d, packer.combo_start)
+	var solo := p.data.max_hp - p.hp
+	_check(solo < packer.combo_start.damage, "Solo weniger Schaden (%d statt %d)" % [solo, packer.combo_start.damage])
+	var q := w.add_player(1, hero)
+	_check(p.damage_taken_percent == 100 and q.damage_taken_percent == 100, "Zu zweit voller Schaden")
+
+
+func test_solo_waves_are_smaller() -> void:
+	var wv := WaveData.new()
+	wv.enemies.assign([packer, packer, packer, packer, packer])
+	var w := World.new(42)
+	w.add_player(0, hero)
+	w.spawn_wave(wv)
+	_check(w.enemy_count() == World.SOLO_MAX_WAVE, "Solo höchstens %d Gegner je Welle (%d)" % [World.SOLO_MAX_WAVE, w.enemy_count()])
+	var w2 := World.new(42)
+	w2.add_player(0, hero)
+	w2.add_player(1, hero)
+	w2.spawn_wave(wv)
+	_check(w2.enemy_count() == 5, "Zu zweit die volle Welle")
+
+
+func test_enemy_hp_scales_with_players() -> void:
+	var w := World.new(42)
+	w.add_player(0, hero)
+	var e1 := w.spawn_enemy(packer, 300 * FP, 300 * FP)
+	_check(e1.max_hp == packer.max_hp, "Solo normale Energie")
+	w.add_player(1, hero)
+	w.add_player(2, hero)
+	var e3 := w.spawn_enemy(packer, 300 * FP, 300 * FP)
+	_check(e3.max_hp == packer.max_hp * (100 + 2 * World.ENEMY_HP_PER_PLAYER) / 100 and e3.hp == e3.max_hp,
+			"Zu dritt mehr Energie (%d)" % e3.max_hp)
+	w.boss_phases.assign(fritz)
+	var b := w.spawn_boss(400 * FP, 300 * FP)
+	_check(b.max_hp == fritz[0].max_hp * (100 + 2 * World.BOSS_HP_PER_PLAYER) / 100, "Fritz skaliert stärker (%d)" % b.max_hp)
+	b.hp = b.max_hp / 2
+	_run(w, 2)
+	var brain: BossBrain = w.brains[-1]
+	_check(brain.phase == 2 and b.max_hp == fritz[1].max_hp * (100 + 2 * World.BOSS_HP_PER_PLAYER) / 100,
+			"Phasenwechsel behält die Skalierung")
+
+
+func test_enemy_does_not_strike_from_offscreen() -> void:
+	var w := _world_with_hero()
+	var p := w.players[0]
+	p.x = w.camera_x + 30 * FP  # Held ganz links am Bildrand
+	var e := w.spawn_enemy(packer, w.camera_x - 60 * FP, p.y)
+	var offscreen_attack := false
+	for i in 400:
+		p.hp = p.max_hp
+		w.tick([0, 0, 0, 0])
+		if e.is_attacking() and e.x < w.camera_x + 8 * FP:
+			offscreen_attack = true
+	_check(not offscreen_attack, "Kein Angriff vom linken Bildrand aus")
+	_check(e.x > p.x, "Packer geht auf die Bildseite des Helden")
+
+
 # --- Koop -------------------------------------------------------------------
 
 func _two_players() -> Array:
@@ -925,7 +994,7 @@ func test_team_throw_hits_enemy_and_lands_safely() -> void:
 		if b.state == Fighter.State.LAND:
 			landed_safe = true
 			break
-	_check(enemy.hp < enemy.data.max_hp, "Geworfener Mitspieler trifft den Gegner")
+	_check(enemy.hp < enemy.max_hp, "Geworfener Mitspieler trifft den Gegner")
 	_check(landed_safe, "Mitspieler landet auf den Füßen")
 	_check(b.hp == b.data.max_hp, "Mitspieler nimmt keinen Schaden")
 
@@ -2048,12 +2117,12 @@ func test_progress_builds_levelled_hero() -> void:
 
 func test_progress_award_and_save_roundtrip() -> void:
 	var w := _level_world(level)
-	w.stats[0].kos = 12
+	w.stats[0].kos = 40
 	w.stats[0].tips = 30
 	w.orders_done[0] = true
 	var prog := Progress.new()
 	var res := prog.award(w, [hero, null, null, null])
-	var expect := 12 * 10 + Progress.ORDER_XP
+	var expect := 40 * 10 + Progress.ORDER_XP
 	_check(res.size() == 1 and res[0].xp == expect, "Erfahrung aus K.o.s und Auftrag (%d)" % res[0].xp)
 	_check(res[0].level == 2 and res[0].unlocked.size() == 1, "Stufenaufstieg wird gemeldet")
 	_check(prog.tips == 30, "Trinkgeld landet in der Kasse")

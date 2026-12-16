@@ -109,6 +109,11 @@ func _decide(w: World, p: Fighter) -> int:
 		if absi(p.x - e.x) < (reach + 30) * World.FP and absi(p.y - e.y) < 30 * World.FP:
 			return _move_to(p, p.x, detour)
 		return _move_to(p, behind, e.y if absi(p.x - behind) < 20 * World.FP else detour)
+	# Flieger (Drohne) hängen zu hoch für Bodenschläge: hochspringen und treten
+	if e.is_flyer() and e.h > 30 * World.FP and aligned and absi(dx) <= (reach + 30) * World.FP:
+		if p.state == Fighter.State.JUMP:
+			return InputBits.ATTACK | _face(p, e)
+		return InputBits.JUMP | _face(p, e)
 	if aligned and absi(dx) <= reach * World.FP:
 		var bits := InputBits.ATTACK | _face(p, e)
 		# Finisher mal hoch, mal runter
