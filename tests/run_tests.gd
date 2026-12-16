@@ -2438,7 +2438,7 @@ func _anim_of(sheet: SpriteSheetData, frame: int) -> StringName:
 
 
 func test_hilde_sprite_sheet_is_complete() -> void:
-	for h in [hilde, bruno]:
+	for h in [hilde, bruno, dex]:
 		_check_sprite_sheet(h)
 
 
@@ -2524,7 +2524,7 @@ func test_hilde_view_uses_sprite() -> void:
 	var w3 := _hero_world(dex)
 	dex_view.fighter = w3.players[0]
 	dex_view.sync()
-	_check(dex_view.sprite == null, "Dex bleibt vorerst Platzhalter")
+	_check(dex_view.sprite != null, "Dex als Sprite")
 	view.free()
 	bruno_view.free()
 	dex_view.free()

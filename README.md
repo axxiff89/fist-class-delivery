@@ -181,7 +181,7 @@ Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 
 ## Pixel-Art
 
-Oma Hilde und Bruno haben echte Sprite-Sheets, Dex und die Gegner sind noch
+Alle drei Helden haben echte Sprite-Sheets, die Gegner sind noch
 Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
 höchstens 24 Farben pro Figur, farbiger dunkler Umriss, Licht von oben links,
 Kostüme per Paletten-Tausch.
@@ -189,6 +189,7 @@ Kostüme per Paletten-Tausch.
 ```sh
 python3 tools/sprites/make_hilde.py      # braucht Pillow
 python3 tools/sprites/make_bruno.py
+python3 tools/sprites/make_dex.py
 godot --headless --path . --script res://tools/generate_data.gd
 ```
 
@@ -198,6 +199,10 @@ godot --headless --path . --script res://tools/generate_data.gd
 - `tools/sprites/make_bruno.py` macht dasselbe für Bruno, den Zirkusgorilla
   (128x128, Fußpunkt 64/124, Senffarbene Strickjacke als Kostümfarbe, eigene
   Animationen für Stampfer, Katapult, Arie, Umarmung und Riesenschwung).
+- `tools/sprites/make_dex.py`: Dex, Fahrradkurier mit Kappe, Schnurrbart und
+  Kuriertasche (112x112, Fußpunkt 56/108, Kurierjacke als Kostümfarbe). Tritte
+  statt Schläge, Wheelie-Dash und Same-Day-Super auf dem Rennrad,
+  Paket-Frisbee und „Unterschrift hier!“.
 - `tools/sprites/pixel_kit.py` enthält das Gemeinsame: Teile-Leinwand mit
   Schattierung und Umriss, Gelenke, liegende Posen und das Schreiben von
   Sheet und JSON. Neue Figuren brauchen nur Materialien, Zeichenfunktion und
