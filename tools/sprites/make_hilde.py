@@ -16,12 +16,13 @@ Kanten dunkler. Zum Schluss ein farbiger dunkler Umriss außen.
 Alle Farben stammen aus PALETTE (höchstens 24). Die Strickjacke nutzt die
 drei CARDIGAN-Töne, die ein Shader für Kostüme austauscht.
 """
-import json
 import math
 import os
 import sys
 
-from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pixel_kit as kit  # noqa: E402
+from pixel_kit import joint  # noqa: E402
 
 FRAME = 96
 FEET = (48, 92)
@@ -45,95 +46,11 @@ CARDIGAN = MATERIALS["cardigan"]
 
 
 def palette():
-    cols = {OUTLINE}
-    for ramp in MATERIALS.values():
-        cols.update(ramp)
-    return sorted(cols)
+    return kit.palette(MATERIALS, OUTLINE)
 
 
-class Canvas:
-    """Zeichnet Teile in eine Label-Karte (pro Pixel: Teil-Nummer)."""
-
-    def __init__(self, size=FRAME):
-        self.size = size
-        self.labels = Image.new("I", (size, size), 0)
-        self.parts = [None]  # Index -> (Material, flach?, dunkler?)
-
-    def _part(self, material, back=False):
-        self.parts.append((material, back))
-        return len(self.parts) - 1
-
-    def _paint(self, mask, idx):
-        self.labels.paste(idx, (0, 0), mask)
-
-    def new_mask(self):
-        return Image.new("1", (self.size, self.size), 0)
-
-    def shape(self, material, fn, back=False):
-        m = self.new_mask()
-        fn(ImageDraw.Draw(m))
-        self._paint(m, self._part(material, back))
-
-    def limb(self, material, pts, width, back=False, round_ends=True):
-        def fn(d):
-            for a, b in zip(pts, pts[1:]):
-                d.line([a, b], fill=1, width=width)
-            if round_ends:
-                r = width / 2 - 0.5
-                for p in pts:
-                    d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=1)
-        self.shape(material, fn, back)
-
-    def render(self):
-        w = h = self.size
-        lab = self.labels.load()
-        out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        px = out.load()
-        for y in range(h):
-            for x in range(w):
-                k = lab[x, y]
-                if k == 0:
-                    continue
-                mat, back = self.parts[k]
-                ramp = MATERIALS[mat]
-                if mat in FLAT:
-                    px[x, y] = ramp[1] + (255,)
-                    continue
-
-                def other(dx, dy):
-                    xx, yy = x + dx, y + dy
-                    if not (0 <= xx < w and 0 <= yy < h):
-                        return True
-                    return lab[xx, yy] != k
-
-                tone = 1
-                if other(1, 0) or other(0, 1):
-                    tone = 2
-                elif other(0, -1) or (other(-1, 0) and other(-1, -1)):
-                    tone = 0
-                if back:
-                    tone = min(2, tone + 1)
-                px[x, y] = ramp[tone] + (255,)
-        # Außenumriss
-        alpha = out.split()[3].load()
-        outline = []
-        for y in range(h):
-            for x in range(w):
-                if alpha[x, y]:
-                    continue
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    xx, yy = x + dx, y + dy
-                    if 0 <= xx < w and 0 <= yy < h and alpha[xx, yy]:
-                        outline.append((x, y))
-                        break
-        for x, y in outline:
-            px[x, y] = OUTLINE + (255,)
-        return out
-
-
-def joint(p, length, angle_deg):
-    a = math.radians(angle_deg)
-    return (p[0] + length * math.sin(a), p[1] + length * math.cos(a))
+def Canvas():
+    return kit.Canvas(MATERIALS, OUTLINE, FRAME, flat=FLAT)
 
 
 def P(**kw):
@@ -267,16 +184,7 @@ def draw_hilde(pose):
 
 
 def lying(pose, angle, feet_at):
-    """Pose rendern, um die Füße drehen (Kopf nach hinten) und so in den
-    Frame legen, dass die Füße bei feet_at liegen."""
-    img = draw_hilde(pose)
-    big = Image.new("RGBA", (FRAME * 2, FRAME * 2), (0, 0, 0, 0))
-    off = (FRAME // 2, FRAME // 2)
-    big.paste(img, off)
-    fx, fy = FEET[0] + off[0], FEET[1] + off[1]
-    rot = big.rotate(angle, resample=Image.NEAREST, center=(fx, fy))
-    left, top = fx - feet_at[0], fy - feet_at[1]
-    return rot.crop((left, top, left + FRAME, top + FRAME))
+    return kit.lying(draw_hilde, pose, angle, feet_at, FRAME, FEET)
 
 
 # Animationen: Name -> Liste von Frames (Pose oder fertiges Bild), fps
@@ -331,53 +239,13 @@ def build():
     return A
 
 
+def _prepare(pose):
+    if pose.get("bag") == "hip":
+        pose["bag"] = (FEET[0] - 9, FEET[1] - 38)
+
+
 def main():
-    root = os.path.join(os.path.dirname(__file__), "..", "..")
-    anims = build()
-    frames = []
-    table = []
-    for name, (lst, fps) in anims.items():
-        start = len(frames)
-        for item in lst:
-            if isinstance(item, dict):
-                if item.get("bag") == "hip":
-                    item["bag"] = (FEET[0] - 9, FEET[1] - 38)
-                frames.append(draw_hilde(item))
-            else:
-                frames.append(item)
-        table.append((name, start, len(lst), fps))
-    cols = 10
-    rows = (len(frames) + cols - 1) // cols
-    sheet = Image.new("RGBA", (cols * FRAME, rows * FRAME), (0, 0, 0, 0))
-    for i, f in enumerate(frames):
-        sheet.paste(f, ((i % cols) * FRAME, (i // cols) * FRAME))
-    used = {px[:3] for px in sheet.get_flattened_data() if px[3]}
-    allowed = set(palette())
-    assert used <= allowed, used - allowed
-    assert len(allowed) <= 24, len(allowed)
-    out_dir = os.path.join(root, "assets", "sprites")
-    os.makedirs(out_dir, exist_ok=True)
-    sheet.save(os.path.join(out_dir, "hilde.png"))
-    sheet.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save("/tmp/hilde_preview.png")
-    meta = {
-        "frame_size": [FRAME, FRAME],
-        "columns": cols,
-        "origin": list(FEET),
-        "anims": {name: [start, count, fps] for name, start, count, fps in table},
-        "swap_colors": ["%02x%02x%02x" % c for c in CARDIGAN],
-    }
-    # Eine Animation pro Zeile, damit Änderungen im Diff lesbar bleiben.
-    lines = ["{"]
-    for key in ("frame_size", "columns", "origin", "swap_colors"):
-        lines.append(' "%s": %s,' % (key, json.dumps(meta[key])))
-    lines.append(' "anims": {')
-    items = list(meta["anims"].items())
-    for i, (name, a) in enumerate(items):
-        lines.append('  "%s": %s%s' % (name, json.dumps(a), "," if i < len(items) - 1 else ""))
-    lines += [" }", "}"]
-    with open(os.path.join(out_dir, "hilde.json"), "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-    print("Frames:", len(frames), "Farben:", len(used), "von", len(allowed))
+    kit.write_sheet("hilde", build(), draw_hilde, FRAME, FEET, MATERIALS, OUTLINE, CARDIGAN, prepare=_prepare)
 
 
 if __name__ == "__main__":

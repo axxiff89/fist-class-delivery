@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="SpriteSheetData" format=3]
+
+[ext_resource type="Script" path="res://src/game/sprite_sheet_data.gd" id="1_n3sy7"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bruno.png" id="2_yxpft"]
+
+[resource]
+script = ExtResource("1_n3sy7")
+texture = ExtResource("2_yxpft")
+frame_size = Vector2i(128, 128)
+origin = Vector2i(64, 124)
+anims = {
+&"air": [26, 1, 1],
+&"aria": [33, 2, 6],
+&"attack": [17, 3, 1],
+&"attack_down": [23, 3, 1],
+&"attack_up": [20, 3, 1],
+&"catapult": [30, 3, 1],
+&"dodge": [42, 1, 1],
+&"down": [39, 1, 1],
+&"getup": [40, 2, 1],
+&"grab": [43, 1, 1],
+&"hug": [44, 3, 1],
+&"hurt": [35, 2, 1],
+&"idle": [0, 6, 5],
+&"jump": [14, 2, 1],
+&"land": [16, 1, 1],
+&"launched": [37, 2, 1],
+&"stomp": [27, 3, 1],
+&"swing": [47, 3, 1],
+&"taunt": [50, 2, 8],
+&"walk": [6, 8, 9]
+}
+attack_anims = {
+&"bruno_bear_hug": &"hug",
+&"bruno_belly_flop": &"air",
+&"bruno_circus_catapult": &"catapult",
+&"bruno_fin_down": &"attack_down",
+&"bruno_fin_up": &"attack_up",
+&"bruno_giant_swing": &"swing",
+&"bruno_ground_stomp": &"stomp",
+&"bruno_super_aria": &"aria"
+}
+swap_colors = PackedColorArray(0.9254902, 0.7921569, 0.43137255, 1, 0.8, 0.627451, 0.28235295, 1, 0.5882353, 0.42352942, 0.18039216, 1)
