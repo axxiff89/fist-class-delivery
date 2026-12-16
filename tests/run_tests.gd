@@ -113,6 +113,11 @@ func _initialize() -> void:
 		"test_boss_phase_two_on_shelf",
 		"test_boss_crate_lands_on_player",
 		"test_boss_crate_can_be_reflected",
+		"test_boss_coffee_break_after_missed_crates",
+		"test_boss_crate_falls_slower",
+		"test_boss_charge_has_long_recovery",
+		"test_boss_on_foot_takes_less_damage",
+		"test_boss_on_foot_rage_rush",
 		"test_boss_calls_reinforcements",
 		"test_boss_phase_three_on_foot",
 		"test_boss_defeat",
@@ -1429,6 +1434,103 @@ func test_boss_crate_can_be_reflected() -> void:
 				reflected = true
 	_check(reflected, "Kiste lässt sich zurückschlagen")
 	_check(b.hp <= hp0 - fritz[1].special.projectile_reflect.damage, "Zurückgeschlagene Kiste trifft Fritz")
+
+
+func test_boss_coffee_break_after_missed_crates() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 200 * FP, p.y)
+	var brain: BossBrain = w.brains[-1]
+	b.hp = b.data.max_hp * 2 / 3
+	var crates := 0
+	var break_at := -1
+	for i in 3000:
+		p.invuln_timer = 10  # Kisten verfehlen immer
+		p.hp = p.data.max_hp
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "coffee_break":
+				break_at = i
+		if break_at >= 0:
+			break
+		crates = brain.crates_missed
+	_check(break_at >= 0, "Nach %d verfehlten Kisten macht Fritz Kaffeepause" % BossBrain.MISSED_CRATES_FOR_BREAK)
+	for i in 90:
+		p.invuln_timer = 10
+		w.tick([0, 0, 0, 0])
+	_check(b.h == 0 and b.grounded_timer > 0, "In der Pause steht er unten (h = %d px)" % (b.h / FP))
+	# Jetzt kommt man an ihn heran.
+	p.invuln_timer = 0
+	p.x = b.x - 30 * FP
+	p.y = b.y
+	p.facing = 1
+	var hp0 := b.hp
+	_press(w, InputBits.ATTACK)
+	_run(w, 20)
+	_check(b.hp < hp0, "In der Kaffeepause ist er verwundbar")
+	_run(w, BossBrain.COFFEE_BREAK_TICKS + 120)
+	_check(b.h > 40 * FP, "Danach geht es zurück ins Regal")
+
+
+func test_boss_crate_falls_slower() -> void:
+	var drop: AttackData = fritz[1].special
+	_check(drop.projectile_gravity < 0.3, "Kisten fallen langsamer")
+
+
+func test_boss_charge_has_long_recovery() -> void:
+	var charge: AttackData = null
+	for a in [fritz[0].special, fritz[0].combo_start]:
+		if a != null and a.id == &"fritz_forklift_charge":
+			charge = a
+	_check(charge != null, "Ramme gefunden")
+	if charge == null:
+		return
+	var last_active := 0
+	for hb in charge.hitboxes:
+		last_active = maxi(last_active, hb.frame_end)
+	_check(charge.total_frames - last_active >= 40, "Nach der Ramme lange verwundbar (%d Frames)" % (charge.total_frames - last_active))
+
+
+func test_boss_on_foot_takes_less_damage() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	p.facing = 1
+	var b := _boss_dummy(w, p, 24, -1)
+	b.set_data(fritz[2])
+	var hp0 := b.hp
+	_press(w, InputBits.ATTACK)
+	_run(w, 12)
+	var dealt := hp0 - b.hp
+	var full := hero.combo_start.damage
+	_check(dealt > 0 and dealt < full, "Zu Fuß nimmt er weniger Schaden (%d statt %d)" % [dealt, full])
+
+
+func test_boss_on_foot_rage_rush() -> void:
+	var w := _boss_world()
+	var p := w.players[0]
+	var b := w.spawn_boss(p.x + 180 * FP, p.y)
+	var brain: BossBrain = w.brains[-1]
+	b.hp = b.data.max_hp / 3
+	_run(w, 120)
+	# Wer Abstand hält, wird überrannt.
+	for i in 120:
+		if b.is_actionable():
+			break
+		w.tick([0, 0, 0, 0])
+	p.x = 100 * FP
+	b.x = p.x + 220 * FP
+	b.y = p.y
+	brain.action_cd = 0
+	var raged := false
+	for i in 900:
+		p.hp = p.data.max_hp
+		w.tick([0, 0, 0, 0])
+		for e in w.events:
+			if e.type == "rage":
+				raged = true
+		if raged:
+			break
+	_check(brain.phase == 3 and raged, "Zu Fuß bekommt Fritz Wutanfälle")
 
 
 func test_boss_calls_reinforcements() -> void:

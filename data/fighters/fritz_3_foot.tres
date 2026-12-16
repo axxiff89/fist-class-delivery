@@ -1,12 +1,13 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_od57v"]
-[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_7fp3x"]
-[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_i1nub"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_6une8"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_7fp3x"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_i1nub"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_6une8"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_n7o2j"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_rage_rush.tres" id="5_xntt3"]
 
 [resource]
-script = ExtResource("4_6une8")
+script = ExtResource("4_n7o2j")
 display_name = "Fritz Gabelmann"
 max_hp = 300
 walk_speed_x = 2.3
@@ -15,7 +16,10 @@ body_width = 28
 body_height = 86
 body_depth = 6
 color = Color(0.5411765, 0.42745098, 0.2901961, 1)
-combo_start = ExtResource("1_od57v")
+combo_start = ExtResource("1_7fp3x")
+special = ExtResource("5_xntt3")
+attack_armor = 8
+damage_percent = 60
 look = &"foot"
 stay_on_screen = true
 ai_strike_range = 32

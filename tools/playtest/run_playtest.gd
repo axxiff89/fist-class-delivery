@@ -110,8 +110,13 @@ func run(sc: Dictionary, seed_value: int) -> Dictionary:
 				prev_downed[p.slot] = d
 		if OS.get_cmdline_user_args().size() > 1 and w.boss != null and w.tick_count % 600 == 0:
 			var pl := w.players[0]
-			print("  t=%ds Boss hp %d/%d state %s x%d y%d | P hp %d lives %d state %s x%d y%d" % [w.tick_count / 60, w.boss.hp,
-				w.boss.data.max_hp, Fighter.State.keys()[w.boss.state], (w.boss.x - w.camera_x) / World.FP, w.boss.y / World.FP,
+			var missed := -1
+			for b in w.brains:
+				if b is BossBrain:
+					missed = b.crates_missed
+			print("  t=%ds Boss hp %d/%d state %s x%d y%d h%d Kisten %d Pause %d | P hp %d lives %d state %s x%d y%d" % [
+				w.tick_count / 60, w.boss.hp, w.boss.data.max_hp, Fighter.State.keys()[w.boss.state],
+				(w.boss.x - w.camera_x) / World.FP, w.boss.y / World.FP, w.boss.h / World.FP, missed, w.boss.grounded_timer,
 				pl.hp, pl.lives, Fighter.State.keys()[pl.state], (pl.x - w.camera_x) / World.FP, pl.y / World.FP])
 		if w.game_over:
 			r.game_overs += 1

@@ -270,6 +270,15 @@ func _draw_forklift(body: Rect2, f: Fighter, color: Color) -> void:
 		fork_h -= (f.attack_frame / 4) % 2 * 4  # Gabeln wippen beim Anlauf
 	draw_rect(Rect2(fork_x, fork_h, 26, 4).grow(1), OUTLINE)
 	draw_rect(Rect2(fork_x, fork_h, 26, 4), Color("c0c0d0"))
+	if f.state == Fighter.State.ATTACK and f.attack != null and f.attack.first_active_frame() > f.attack_frame:
+		# Funken an den Gabelspitzen: Gleich kommt die Ramme.
+		var tip := fork_x + (26 if dir > 0 else 0)
+		for i in 3:
+			var k := (f.attack_frame * 7 + i * 13) % 11
+			var sx := tip + dir * (k % 5) - 2
+			var sy := fork_h - 3 + (k % 7) - 3
+			var col := Color("fff3a0") if (f.attack_frame + i) % 2 == 0 else Color("ff9b3d")
+			draw_rect(Rect2(sx, sy, 2, 2), col)
 	for wx in [body.position.x + 12, body.end.x - 12]:
 		draw_rect(Rect2(wx - 7, body.end.y - 7, 14, 14).grow(1), OUTLINE)
 		draw_rect(Rect2(wx - 7, body.end.y - 7, 14, 14), Color("2b2140"))

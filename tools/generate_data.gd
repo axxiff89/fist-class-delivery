@@ -94,7 +94,8 @@ func _init() -> void:
 		{"buff_frame": 30, "buff_duration": 600, "buff_range": 260})
 
 	# --- Boss Fritz Gabelmann --------------------------------------------
-	var charge := _attack(&"fritz_forklift_charge", 96, 99, [_hb(34, 86, 36, 0, 40, 56, 14)],
+	# 44 Frames Erholung nach der Ramme: Zeit, ihm in die Seite zu fallen.
+	var charge := _attack(&"fritz_forklift_charge", 130, 99, [_hb(34, 86, 36, 0, 40, 56, 14)],
 		{"damage": 14, "hitstop": 6, "hitstun": 30, "knockback_x": 5.0, "knockback_h": 4.0,
 		"knockdown": true, "screen_shake": 4, "move_x": 6.5, "move_start": 34, "move_frames": 86})
 	var pallet_hit := _attack(&"fritz_pallet_impact", 1, 99, [],
@@ -113,13 +114,17 @@ func _init() -> void:
 	var crate := _attack(&"fritz_crate_drop", 40, 99, [],
 		{"projectile_frame": 16, "projectile_impact": crate_hit, "projectile_reflect": crate_back,
 		"projectile_at_target": true, "projectile_offset_h": 220, "projectile_vx": 0.0,
-		"projectile_vh": 0.0, "projectile_gravity": 0.35, "projectile_size": 20})
+		"projectile_vh": 0.0, "projectile_gravity": 0.22, "projectile_size": 24})
 	var clip3 := _attack(&"fritz_clipboard_3", 26, 99, [_hb(7, 9, 24, 40, 34, 24, 10)],
 		{"damage": 9, "hitstop": 6, "hitstun": 30, "knockback_x": 4.0, "knockback_h": 3.0,
 		"knockdown": true, "screen_shake": 3, "move_x": 2.0, "move_frames": 6})
 	var clip2 := _attack(&"fritz_clipboard_2", 16, 8, [_hb(4, 6, 22, 44, 30, 18, 9)],
 		{"damage": 7, "hitstop": 4, "hitstun": 16, "knockback_x": 1.0, "move_x": 1.5,
 		"move_frames": 4, "next": clip3})
+	# Wutanfall zu Fuß: kurzer Anlauf, dann quer über den Bildschirm
+	var rage := _attack(&"fritz_rage_rush", 70, 99, [_hb(22, 52, 10, 10, 34, 60, 12)],
+		{"damage": 12, "hitstop": 6, "hitstun": 30, "knockback_x": 4.5, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 3, "move_x": 7.0, "move_start": 22, "move_frames": 52})
 	var clip1 := _attack(&"fritz_clipboard_1", 16, 8, [_hb(4, 6, 22, 44, 30, 18, 9)],
 		{"damage": 7, "hitstop": 4, "hitstun": 16, "knockback_x": 1.0, "move_x": 1.5,
 		"move_frames": 4, "next": clip2})
@@ -137,6 +142,7 @@ func _init() -> void:
 		"fritz_pallet_throw": pallet, "fritz_crate_impact": crate_hit,
 		"fritz_crate_reflected": crate_back, "fritz_crate_drop": crate,
 		"fritz_clipboard_3": clip3, "fritz_clipboard_2": clip2, "fritz_clipboard_1": clip1,
+		"fritz_rage_rush": rage,
 	}
 	# Reihenfolge wichtig: Ziele von next/next_up/... zuerst speichern,
 	# damit sie als externe Ressourcen referenziert werden.
@@ -147,7 +153,7 @@ func _init() -> void:
 			"drone_package_impact", "drone_package_reflected", "drone_drop", "seller_pitch",
 			"fritz_forklift_charge", "fritz_pallet_impact", "fritz_pallet_throw",
 			"fritz_crate_impact", "fritz_crate_reflected", "fritz_crate_drop",
-			"fritz_clipboard_3", "fritz_clipboard_2", "fritz_clipboard_1"]:
+			"fritz_clipboard_3", "fritz_clipboard_2", "fritz_clipboard_1", "fritz_rage_rush"]:
 		_save(attacks[key], "res://data/attacks/%s.tres" % key)
 
 	var hero := FighterData.new()
@@ -297,6 +303,10 @@ func _init() -> void:
 	f3.body_depth = 6
 	f3.color = Color("8a6d4a")
 	f3.combo_start = clip1
+	f3.special = rage
+	# In Rage: nimmt weniger Schaden, leichte Treffer unterbrechen seine Angriffe nicht
+	f3.damage_percent = 60
+	f3.attack_armor = 8
 	f3.ai_strike_range = 32
 	f3.stay_on_screen = true
 	f3.look = &"foot"

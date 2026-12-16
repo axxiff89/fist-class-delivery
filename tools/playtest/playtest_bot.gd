@@ -62,6 +62,8 @@ func _decide(w: World, p: Fighter) -> int:
 					return InputBits.TAUNT if w.tick_count % 12 == 0 else 0
 				return _move_to(p, q.x - 24 * World.FP * signi(q.x - p.x), q.y)
 	var e := _nearest(enemies, p)
+	if w.boss != null and w.boss.is_alive() and w.boss.grounded_timer > 0 and w.boss.h == 0:
+		e = w.boss  # Kaffeepause: jetzt oder nie
 	if e == null and w.boss != null and w.boss.is_alive():
 		# Nur der Boss oben im Regal: unter ihm warten, bis eine Kiste kommt
 		return _move_to(p, w.boss.x - 60 * World.FP * signi(w.boss.x - p.x), World.FLOOR_MIN_Y + 20 * World.FP)
