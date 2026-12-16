@@ -9,13 +9,13 @@ texture = ExtResource("2_x86mx")
 frame_size = Vector2i(112, 112)
 origin = Vector2i(56, 108)
 anims = {
-&"attack": [4, 3, 1],
-&"break": [7, 2, 2],
-&"down": [13, 1, 1],
-&"getup": [14, 1, 1],
-&"hurt": [9, 2, 1],
+&"attack": [4, 5, 1],
+&"break": [9, 2, 2],
+&"down": [15, 1, 1],
+&"getup": [16, 1, 1],
+&"hurt": [11, 2, 1],
 &"idle": [0, 2, 3],
-&"launched": [11, 2, 1],
+&"launched": [13, 2, 1],
 &"walk": [2, 2, 6]
 }
 attack_anims = {

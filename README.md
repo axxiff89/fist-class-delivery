@@ -240,10 +240,18 @@ godot --headless --path . --script res://tools/generate_data.gd
   Schattierung und Umriss, Gelenke, liegende Posen und das Schreiben von
   Sheet und JSON. Neue Figuren brauchen nur Materialien, Zeichenfunktion und
   Posen.
+- **Zwischenbilder:** `write_sheet` ergänzt aus den Posen (`lerp_pose`)
+  automatisch Bilder: Angriffe mit drei Posen werden zu fünf (Ausholen,
+  Schwung, Treffer, Nachschwung, Erholung), der Sprung bekommt einen
+  Scheitelpunkt, Ausweichen Ein- und Ausgang, die Landung ein Abfedern.
+- **Silhouetten:** Vor dem Umriss werden Kerben gefüllt und lose Einzelpixel
+  entfernt; Teile vor gleichfarbigen Teilen (Arm vor der Jacke) bekommen
+  ringsum eine dunkle Kante.
 - `generate_data.gd` macht daraus `data/sprites/hilde_sprite.tres`
   (`SpriteSheetData`) und legt fest, welcher Angriff welche Animation nutzt.
 - `SpriteSheetData.frame_for(fighter)` wählt das Bild aus dem Zustand der
-  Simulation (Angriffe: Anlauf, Treffer, Erholung). `FighterView` zeigt es als
+  Simulation (Angriffe mit fünf Bildern: Ausholen bis 2/3 des Anlaufs,
+  Schwung, Treffer, Nachschwung, Erholung; drei Bilder gehen weiterhin). `FighterView` zeigt es als
   `Sprite2D`; `src/game/shaders/palette_swap.gdshader` tauscht die drei
   Strickjacken-Töne gegen die Kostümfarbe und lässt die Figur bei Treffern
   aufblitzen.
