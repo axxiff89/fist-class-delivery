@@ -46,7 +46,11 @@ func _sync_sprite() -> void:
 		sprite.offset = -Vector2(sheet.origin)
 	sprite.region_rect = sheet.region(sheet.frame_for(f))
 	sprite.flip_h = f.facing < 0
-	sprite.position = Vector2(0, -f.h / World.FP)
+	# Im Hitstop zittert das getroffene Ziel (wirkt wie ein harter Aufprall).
+	var jitter := 0
+	if f.was_hit and f.hitstop > 0:
+		jitter = (1 if f.hitstop % 2 == 0 else -1) * (2 if f.hitstop > 6 else 1)
+	sprite.position = Vector2(jitter, -f.h / World.FP)
 	sprite.visible = not _blink_out()
 	sprite.modulate.a = 0.55 if (f.state == Fighter.State.DODGE and not f.is_hittable()) or _is_out() else 1.0
 	var mat := sprite.material as ShaderMaterial

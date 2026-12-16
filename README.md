@@ -17,7 +17,8 @@ alle bereit, geht es los. Mitten im Level kann man jederzeit dazukommen.
 
 **Esc** bzw. **Start** pausiert (Weiter, Neu starten, Zum Titel). Im **Laden**
 gibt es Kostüme und den Modifikator für Trinkgeld, in den **Optionen** Sprache
-(Deutsch/Englisch) und Vollbild. Ohne gespeicherte Wahl richtet sich die
+(Deutsch/Englisch), Vollbild, Lautstärken, Bildschirmwackeln (normal, schwach,
+aus) und Schadenszahlen. Ohne gespeicherte Wahl richtet sich die
 Sprache nach dem System (sonst Englisch).
 
 | Aktion       | Tastatur              | Controller (Xbox-Namen) |
@@ -246,6 +247,17 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   Schlag, Landung, Ausweichen) werden zu Sounds. Die Simulation bleibt
   unberührt. Musik wechselt je nach Bildschirm und Boss.
 - Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
+
+## Treffer-Feedback
+
+Reine Darstellung in `EffectsView` und `main.gd`, die Simulation bleibt
+deterministisch. Treffer-Ereignisse tragen Schaden, Richtung, K.o. und ob der
+Schlag schwer war. Daraus werden: Funken und Splitter in Schlagrichtung
+(prallen am Boden ab), Tempolinien bei schweren Schlägen, Schadenszahlen
+(schnelle Folgetreffer auf dasselbe Ziel werden addiert, Treffer auf Helden
+rot), Kamera-Rückstoß in Schlagrichtung plus Wackeln, Zittern des Ziels im
+Hitstop, Staubwolken beim Aufschlagen und beim K.o. Styroporflocken mit einem
+kurzen Standbild (4 Frames, bei Fritz 8).
 
 ## Probelauf mit Bots
 
