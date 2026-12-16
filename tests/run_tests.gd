@@ -2438,7 +2438,7 @@ func _anim_of(sheet: SpriteSheetData, frame: int) -> StringName:
 
 
 func test_hilde_sprite_sheet_is_complete() -> void:
-	for h in [hilde, bruno, dex]:
+	for h in [hilde, bruno, dex, packer, bot, drone, seller]:
 		_check_sprite_sheet(h)
 
 
@@ -2450,8 +2450,10 @@ func _check_sprite_sheet(h: FighterData) -> void:
 	var rows := sheet.texture.get_height() / sheet.frame_size.y
 	var frames := rows * sheet.columns
 	_check(sheet.texture.get_width() == sheet.columns * sheet.frame_size.x, "Sheet-Breite passt zu den Spalten")
-	for anim in [&"idle", &"walk", &"jump", &"land", &"attack", &"air", &"hurt", &"launched", &"down",
-			&"getup", &"dodge", &"grab", &"taunt"]:
+	var required := [&"idle", &"walk", &"attack", &"hurt", &"launched", &"down", &"getup"]
+	if h.can_dodge:  # Helden brauchen alles
+		required += [&"jump", &"land", &"air", &"dodge", &"grab", &"taunt"]
+	for anim in required:
 		_check(sheet.has_anim(anim), "Animation %s vorhanden" % anim)
 	for anim: StringName in sheet.anims:
 		var a: Array = sheet.anims[anim]

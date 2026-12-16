@@ -53,7 +53,11 @@ func frame_for(f: Fighter) -> int:
 			return _attack_frame(f)
 		Fighter.State.LAND, Fighter.State.RECOVER, Fighter.State.REVIVE:
 			return frame_at(&"land", 0)
-		Fighter.State.HITSTUN, Fighter.State.BLOCK:
+		Fighter.State.BLOCK:
+			if has_anim(&"block"):
+				return frame_at(&"block", 0)
+			return frame_at(&"hurt", 0 if f.state_age < 5 else 1)
+		Fighter.State.HITSTUN:
 			return frame_at(&"hurt", 0 if f.state_age < 5 else 1)
 		Fighter.State.GRABBED:
 			return frame_at(&"hurt", (f.state_age / 6) % 2)
