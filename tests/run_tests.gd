@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_story_texts_translated", "test_voices_and_mix", "test_say_schedules_syllables", "test_audio_buses", "test_feedback_settings_saved", "test_upgrade_tree", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_story_texts_translated", "test_voices_and_mix", "test_attack_phase_mapping", "test_say_schedules_syllables", "test_audio_buses", "test_feedback_settings_saved", "test_upgrade_tree", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2544,7 +2544,7 @@ func test_hilde_sprite_follows_state() -> void:
 			if phases.is_empty() or phases[-1] != fr:
 				phases.append(fr)
 		w.tick([0, 0, 0, 0])
-	_check(phases.size() == 3, "Anlauf, Treffer, Erholung (%d Bilder)" % phases.size())
+	_check(phases.size() == 5, "Ausholen, Schwung, Treffer, Nachschwung, Erholung (%d Bilder)" % phases.size())
 	_run(w, 30)
 	p.energy = 100
 	w.tick([InputBits.SPECIAL, 0, 0, 0])
@@ -2556,6 +2556,37 @@ func test_hilde_sprite_follows_state() -> void:
 	_check(_anim_of(sheet, sheet.frame_for(p)) == &"launched", "fliegt")
 	p.state = Fighter.State.KNOCKDOWN
 	_check(_anim_of(sheet, sheet.frame_for(p)) == &"down", "liegt")
+	# Sprung: Absprung, Scheitel, Fall
+	p.state = Fighter.State.JUMP
+	var jump_frames := []
+	for vh in [1500, 100, -100, -1500]:
+		p.vh = vh
+		jump_frames.append(sheet.frame_for(p))
+	var jf: Array = sheet.anims[&"jump"]
+	_check(jump_frames == [int(jf[0]), int(jf[0]) + 1, int(jf[0]) + 1, int(jf[0]) + 2], "Sprung in drei Bildern (%s)" % [jump_frames])
+	# Ausweichen: Eintauchen, Ausweichen, Aufrichten
+	p.state = Fighter.State.DODGE
+	var dodge_frames := {}
+	for age in hilde.dodge_frames:
+		p.state_age = age
+		dodge_frames[sheet.frame_for(p)] = true
+	_check(dodge_frames.size() == 3, "Ausweichen in drei Bildern")
+
+
+func test_attack_phase_mapping() -> void:
+	var atk := AttackData.new()
+	atk.total_frames = 20
+	var hb := HitboxData.new()
+	hb.frame_start = 6
+	hb.frame_end = 8
+	atk.hitboxes = [hb]
+	var five := []
+	var three := []
+	for fr in 20:
+		five.append(SpriteSheetData.attack_phase(atk, fr, 5))
+		three.append(SpriteSheetData.attack_phase(atk, fr, 3))
+	_check(five == [0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4], "fünf Bilder verteilt (%s)" % [five])
+	_check(three == [0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], "drei Bilder wie bisher")
 
 
 func test_hilde_view_uses_sprite() -> void:

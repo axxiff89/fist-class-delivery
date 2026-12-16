@@ -9,14 +9,14 @@ texture = ExtResource("2_3vgk4")
 frame_size = Vector2i(144, 144)
 origin = Vector2i(72, 138)
 anims = {
-&"attack": [5, 3, 1],
-&"block": [11, 1, 1],
-&"down": [14, 1, 1],
-&"getup": [16, 1, 1],
-&"hurt": [12, 2, 1],
+&"attack": [5, 5, 1],
+&"block": [15, 1, 1],
+&"down": [18, 1, 1],
+&"getup": [20, 1, 1],
+&"hurt": [16, 2, 1],
 &"idle": [0, 2, 10],
-&"launched": [15, 1, 1],
-&"throw": [8, 3, 1],
+&"launched": [19, 1, 1],
+&"throw": [10, 5, 1],
 &"walk": [2, 3, 12]
 }
 attack_anims = {

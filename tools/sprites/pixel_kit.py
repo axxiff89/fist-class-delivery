@@ -5,7 +5,15 @@ Eine Figur wird aus Körperteilen nach einer Pose gezeichnet. Jedes Teil
 bekommt ein Material mit drei Tönen (hell, mittel, dunkel); Licht kommt von
 oben links, also werden obere Kanten heller und untere/rechte Kanten
 dunkler. Teile mit back=True (hinterer Arm, hinteres Bein) sind eine Stufe
-dunkler. Zum Schluss ein farbiger dunkler Umriss außen.
+dunkler. Liegt ein Teil vor einem gleichfarbigen (Arm vor der Jacke), bekommt
+es ringsum eine dunkle Kante, damit es sich abhebt. Vor dem Umriss wird die
+Silhouette geglättet: einzelne Kerben werden gefüllt, lose Einzelpixel
+entfernt. Zum Schluss ein farbiger dunkler Umriss außen.
+
+write_sheet ergänzt Zwischenbilder aus den Posen (lerp_pose): Angriffe mit
+Anlauf/Treffer/Erholung bekommen fünf Bilder (Ausholen, Schwung, Treffer,
+Nachschwung, Erholung), Sprung einen Scheitelpunkt, Ausweichen und Landung
+Ein- und Ausgang.
 """
 import json
 import math
@@ -57,7 +65,36 @@ class Canvas:
                     d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=1)
         self.shape(material, fn, back)
 
+    def _clean_silhouette(self):
+        """Kerben (leerer Pixel mit drei, vier Nachbarn) füllen und lose
+        Einzelpixel (kein Nachbar, höchstens ein diagonaler) entfernen."""
+        w = h = self.size
+        lab = self.labels.load()
+
+        def at(x, y):
+            return lab[x, y] if 0 <= x < w and 0 <= y < h else 0
+
+        fills = []
+        drops = []
+        for y in range(h):
+            for x in range(w):
+                k = lab[x, y]
+                ortho = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)]
+                if k == 0:
+                    near = [n for n in ortho if n]
+                    if len(near) >= 3:
+                        fills.append((x, y, max(set(near), key=near.count)))
+                elif not any(ortho):
+                    diag = sum(1 for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)) if at(x + dx, y + dy))
+                    if diag <= 1:
+                        drops.append((x, y))
+        for x, y, k in fills:
+            lab[x, y] = k
+        for x, y in drops:
+            lab[x, y] = 0
+
     def render(self):
+        self._clean_silhouette()
         w = h = self.size
         lab = self.labels.load()
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -79,9 +116,18 @@ class Canvas:
                         return True
                     return lab[xx, yy] != k
 
+                def same_behind(dx, dy):
+                    xx, yy = x + dx, y + dy
+                    if not (0 <= xx < w and 0 <= yy < h):
+                        return False
+                    j = lab[xx, yy]
+                    return 0 < j < k and self.parts[j][0] == mat
+
                 tone = 1
                 if other(1, 0) or other(0, 1):
                     tone = 2
+                elif any(same_behind(dx, dy) for dx, dy in ((-1, 0), (0, -1))):
+                    tone = 2  # Kante vor gleichfarbigem Teil
                 elif other(0, -1) or (other(-1, 0) and other(-1, -1)):
                     tone = 0
                 if back:
@@ -124,11 +170,54 @@ def lying(draw, pose, angle, feet_at, frame, feet):
     return rot.crop((left, top, left + frame, top + frame))
 
 
+def _lerp_val(va, vb, t):
+    if isinstance(va, bool) or isinstance(vb, bool) or va is None or vb is None:
+        return va if t < 0.5 else vb
+    if isinstance(va, (int, float)) and isinstance(vb, (int, float)):
+        v = va + (vb - va) * t
+        return int(round(v)) if isinstance(va, int) and isinstance(vb, int) else v
+    if isinstance(va, tuple) and isinstance(vb, tuple) and len(va) == len(vb):
+        return tuple(_lerp_val(x, y, t) for x, y in zip(va, vb))
+    if isinstance(va, dict) and isinstance(vb, dict):
+        return lerp_pose(va, vb, t)
+    return va if t < 0.5 else vb
+
+
+def lerp_pose(a, b, t):
+    """Zwischenpose: Zahlen und Winkel werden überblendet, alles andere
+    (Gesicht, Gegenstände) springt in der Mitte um."""
+    return {k: _lerp_val(a.get(k), b.get(k), t) for k in list(a) + [k for k in b if k not in a]}
+
+
+def _all_poses(lst):
+    return all(isinstance(x, dict) for x in lst)
+
+
+def add_inbetweens(anims):
+    """Zwischenbilder ergänzen (siehe Modulbeschreibung). Animationen mit
+    fertigen Bildern (liegend) bleiben, wie sie sind."""
+    idle = anims.get("idle", ([None], 1))[0][0]
+    out = {}
+    for name, (lst, fps) in anims.items():
+        if fps == 1 and len(lst) == 3 and _all_poses(lst):
+            a, b, c = lst
+            lst = [a, lerp_pose(a, b, 0.55), b, lerp_pose(b, c, 0.5), c]
+        elif name == "jump" and len(lst) == 2 and _all_poses(lst):
+            lst = [lst[0], lerp_pose(lst[0], lst[1], 0.5), lst[1]]
+        elif name == "dodge" and len(lst) == 1 and _all_poses(lst) and isinstance(idle, dict):
+            lst = [lerp_pose(idle, lst[0], 0.5), lst[0], lerp_pose(lst[0], idle, 0.45)]
+        elif name == "land" and len(lst) == 1 and _all_poses(lst) and isinstance(idle, dict):
+            lst = [lst[0], lerp_pose(lst[0], idle, 0.5)]
+        out[name] = (lst, fps)
+    return out
+
+
 def write_sheet(name, anims, draw, frame, feet, materials, outline, swap, prepare=None, max_colors=24):
     """Alle Animationen zeichnen und als assets/sprites/<name>.png + .json
     ablegen (Format: siehe SpriteSheetData). anims: Name -> (Liste von
     Posen oder fertigen Bildern, Bilder pro Sekunde)."""
     root = os.path.join(os.path.dirname(__file__), "..", "..")
+    anims = add_inbetweens(anims)
     frames = []
     table = []
     for anim, (lst, fps) in anims.items():

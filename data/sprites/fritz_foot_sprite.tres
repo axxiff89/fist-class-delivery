@@ -9,15 +9,15 @@ texture = ExtResource("2_5ypys")
 frame_size = Vector2i(112, 112)
 origin = Vector2i(56, 108)
 anims = {
-&"attack": [12, 3, 1],
-&"down": [22, 1, 1],
-&"getup": [23, 2, 1],
-&"hurt": [18, 2, 1],
+&"attack": [12, 5, 1],
+&"down": [26, 1, 1],
+&"getup": [27, 2, 1],
+&"hurt": [22, 2, 1],
 &"idle": [0, 4, 5],
-&"jump": [25, 2, 1],
-&"land": [27, 1, 1],
-&"launched": [20, 2, 1],
-&"rage": [15, 3, 1],
+&"jump": [29, 3, 1],
+&"land": [32, 2, 1],
+&"launched": [24, 2, 1],
+&"rage": [17, 5, 1],
 &"walk": [4, 8, 10]
 }
 attack_anims = {

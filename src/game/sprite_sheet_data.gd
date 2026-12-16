@@ -19,6 +19,9 @@ extends Resource
 ## Paletten-Shader austauscht.
 @export var swap_colors: PackedColorArray = PackedColorArray()
 
+## Um den Scheitelpunkt eines Sprungs (|vh| darunter) das mittlere Bild.
+const APEX_VH := 400
+
 
 func region(frame: int) -> Rect2:
 	return Rect2(Vector2((frame % columns) * frame_size.x, (frame / columns) * frame_size.y), frame_size)
@@ -26,6 +29,10 @@ func region(frame: int) -> Rect2:
 
 func has_anim(anim: StringName) -> bool:
 	return anims.has(anim)
+
+
+func anim_length(anim: StringName) -> int:
+	return int(anims[anim][1]) if anims.has(anim) else 0
 
 
 ## Bild Nummer index der Animation (wird auf die Länge begrenzt).
@@ -50,11 +57,13 @@ func frame_for(f: Fighter) -> int:
 		Fighter.State.WALK:
 			return frame_loop(&"walk", f.state_age)
 		Fighter.State.JUMP:
+			if anim_length(&"jump") >= 3:  # Absprung, Scheitel, Fall
+				return frame_at(&"jump", 0 if f.vh > APEX_VH else (1 if f.vh > -APEX_VH else 2))
 			return frame_at(&"jump", 0 if f.vh > 0 else 1)
 		Fighter.State.ATTACK, Fighter.State.AIR_ATTACK:
 			return _attack_frame(f)
 		Fighter.State.LAND, Fighter.State.RECOVER, Fighter.State.REVIVE:
-			return frame_at(&"land", 0)
+			return frame_at(&"land", 0 if f.state_age < 4 else 1)
 		Fighter.State.BLOCK:
 			if has_anim(&"block"):
 				return frame_at(&"block", 0)
@@ -70,7 +79,9 @@ func frame_for(f: Fighter) -> int:
 		Fighter.State.GETUP:
 			return frame_at(&"getup", 0 if f.state_age < f.data.getup_frames / 2 else 1)
 		Fighter.State.DODGE:
-			return frame_at(&"dodge", 0)
+			# Eintauchen, Ausweichen, Aufrichten
+			var ph := 0 if f.state_age < 3 else (1 if f.state_age < f.data.dodge_frames - 5 else 2)
+			return frame_at(&"dodge", ph)
 		Fighter.State.GRAB, Fighter.State.TEAM_CARRY:
 			return frame_at(&"grab", 0)
 		Fighter.State.TAUNT, Fighter.State.HIGH_FIVE:
@@ -93,8 +104,24 @@ func _attack_frame(f: Fighter) -> int:
 		return frame_loop(anim, f.attack_frame)
 	if f.attack == null:
 		return frame_at(anim, 0)
-	# Anlauf, Treffer, Erholung
+	return frame_at(anim, attack_phase(f.attack, f.attack_frame, int(a[1])))
+
+
+## Welches Bild einer Angriffs-Animation mit n Bildern zu diesem Frame passt.
+## 3 Bilder: Anlauf, Treffer, Erholung. 5 Bilder: Ausholen, Schwung,
+## Treffer, Nachschwung, Erholung.
+static func attack_phase(atk: AttackData, frame: int, n: int) -> int:
+	var first := atk.first_active_frame()
+	if n >= 5:
+		if frame < first:
+			return 0 if frame < first * 2 / 3 else 1
+		var last := first
+		for hb in atk.hitboxes:
+			last = maxi(last, hb.frame_end)
+		if frame <= last:
+			return 2
+		return 3 if frame < last + 1 + (atk.total_frames - last - 1) / 2 else 4
 	var phase := 0
-	if f.attack_frame >= f.attack.first_active_frame():
-		phase = 1 if f.attack.is_active(f.attack_frame) or int(a[1]) < 3 else 2
-	return frame_at(anim, phase)
+	if frame >= first:
+		phase = 1 if atk.is_active(frame) or n < 3 else 2
+	return phase
