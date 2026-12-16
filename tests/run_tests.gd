@@ -170,7 +170,7 @@ func _initialize() -> void:
 		"test_heroes_level_deterministic",
 		"test_hilde_sprite_sheet_is_complete",
 		"test_hilde_sprite_follows_state",
-		"test_hilde_view_uses_sprite",
+		"test_hilde_view_uses_sprite", "test_fritz_view_switches_sheet_per_phase",
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
@@ -2438,7 +2438,7 @@ func _anim_of(sheet: SpriteSheetData, frame: int) -> StringName:
 
 
 func test_hilde_sprite_sheet_is_complete() -> void:
-	for h in [hilde, bruno, dex, packer, bot, drone, seller]:
+	for h in [hilde, bruno, dex, packer, bot, drone, seller, fritz[0], fritz[1], fritz[2]]:
 		_check_sprite_sheet(h)
 
 
@@ -2530,6 +2530,28 @@ func test_hilde_view_uses_sprite() -> void:
 	view.free()
 	bruno_view.free()
 	dex_view.free()
+
+
+func test_fritz_view_switches_sheet_per_phase() -> void:
+	var w := _boss_world()
+	var b := _boss_dummy(w, w.players[0], 200, -1)
+	var view := FighterView.new()
+	view.fighter = b
+	view.sync()
+	_check(view.sprite != null and view.sprite.texture == fritz[0].sprite.texture, "Fritz zuerst auf dem Stapler")
+	b.set_data(fritz[1])
+	view.sync()
+	_check(view.sprite.texture == fritz[1].sprite.texture, "Phase 2 zeigt das Regal-Sheet")
+	_check(view.sprite.offset == -Vector2(fritz[1].sprite.origin), "mit dem Fußpunkt des neuen Sheets")
+	b.state = Fighter.State.IDLE
+	b.grounded_timer = 30
+	var brk: Array = fritz[1].sprite.anims[&"break"]
+	var fr := fritz[1].sprite.frame_for(b)
+	_check(fr >= int(brk[0]) and fr < int(brk[0]) + int(brk[1]), "Kaffeepause zeigt die Tasse")
+	b.set_data(fritz[2])
+	view.sync()
+	_check(view.sprite.texture == fritz[2].sprite.texture, "Phase 3 zu Fuß")
+	view.free()
 
 
 # --- Sound --------------------------------------------------------------------

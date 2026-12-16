@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SpriteSheetData" format=3]
+
+[ext_resource type="Script" path="res://src/game/sprite_sheet_data.gd" id="1_kjlit"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fritz_shelf.png" id="2_x86mx"]
+
+[resource]
+script = ExtResource("1_kjlit")
+texture = ExtResource("2_x86mx")
+frame_size = Vector2i(112, 112)
+origin = Vector2i(56, 108)
+anims = {
+&"attack": [4, 3, 1],
+&"break": [7, 2, 2],
+&"down": [13, 1, 1],
+&"getup": [14, 1, 1],
+&"hurt": [9, 2, 1],
+&"idle": [0, 2, 3],
+&"launched": [11, 2, 1],
+&"walk": [2, 2, 6]
+}
+attack_anims = {
+&"fritz_crate_drop": &"attack"
+}
+swap_colors = PackedColorArray(0.65882355, 0.5411765, 0.39215687, 1, 0.5411765, 0.42745098, 0.2901961, 1, 0.36862746, 0.28235295, 0.19607843, 1)

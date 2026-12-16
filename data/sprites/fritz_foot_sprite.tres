@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SpriteSheetData" format=3]
+
+[ext_resource type="Script" path="res://src/game/sprite_sheet_data.gd" id="1_epyul"]
+[ext_resource type="Texture2D" path="res://assets/sprites/fritz_foot.png" id="2_5ypys"]
+
+[resource]
+script = ExtResource("1_epyul")
+texture = ExtResource("2_5ypys")
+frame_size = Vector2i(112, 112)
+origin = Vector2i(56, 108)
+anims = {
+&"attack": [12, 3, 1],
+&"down": [22, 1, 1],
+&"getup": [23, 2, 1],
+&"hurt": [18, 2, 1],
+&"idle": [0, 4, 5],
+&"jump": [25, 2, 1],
+&"land": [27, 1, 1],
+&"launched": [20, 2, 1],
+&"rage": [15, 3, 1],
+&"walk": [4, 8, 10]
+}
+attack_anims = {
+&"fritz_rage_rush": &"rage"
+}
+swap_colors = PackedColorArray(0.65882355, 0.5411765, 0.39215687, 1, 0.5411765, 0.42745098, 0.2901961, 1, 0.36862746, 0.28235295, 0.19607843, 1)

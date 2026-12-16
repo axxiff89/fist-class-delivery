@@ -44,6 +44,8 @@ func frame_loop(anim: StringName, ticks: int) -> int:
 func frame_for(f: Fighter) -> int:
 	match f.state:
 		Fighter.State.IDLE:
+			if f.grounded_timer > 0 and has_anim(&"break"):
+				return frame_loop(&"break", f.state_age)  # Fritz' Kaffeepause
 			return frame_loop(&"idle", f.state_age)
 		Fighter.State.WALK:
 			return frame_loop(&"walk", f.state_age)
