@@ -5,10 +5,37 @@ extends RefCounted
 ## Beitreten: Auf einem noch freien Gerät Angriff oder Sprung drücken.
 ## Die Tastatur zählt als ein Gerät.
 ##
-## Belegung Tastatur: WASD/Pfeile laufen, J Angriff, K/Leertaste Sprung,
-## L Ausweichen, I Spezial, O Spott/Koop. Super = I + K.
-## Belegung Controller (Xbox-Namen): Stick/Steuerkreuz laufen, X Angriff,
-## A Sprung, B Ausweichen, Y Spezial, RB Spott/Koop. Super = Y + A.
+## Standardbelegung Tastatur: WASD/Pfeile laufen, J Angriff, K/Leertaste
+## Sprung, L Ausweichen, I Spezial, O Spott/Koop. Super = Spezial + Sprung.
+## Controller (Xbox-Namen): Stick/Steuerkreuz laufen, X Angriff, A Sprung,
+## B Ausweichen, Y Spezial, RB Spott/Koop. Umbelegbar in den Optionen
+## (keys/pad, gespeichert in Progress).
+
+const ACTIONS: Array[StringName] = [&"left", &"right", &"up", &"down", &"attack", &"jump", &"dodge", &"special", &"taunt"]
+const ACTION_BITS := {
+	&"left": InputBits.LEFT, &"right": InputBits.RIGHT, &"up": InputBits.UP, &"down": InputBits.DOWN,
+	&"attack": InputBits.ATTACK, &"jump": InputBits.JUMP, &"dodge": InputBits.DODGE,
+	&"special": InputBits.SPECIAL, &"taunt": InputBits.TAUNT,
+}
+## Erste Taste = Haupttaste (umbelegbar), weitere bleiben als Zweitbelegung.
+const DEFAULT_KEYS := {
+	&"left": [KEY_A, KEY_LEFT], &"right": [KEY_D, KEY_RIGHT], &"up": [KEY_W, KEY_UP], &"down": [KEY_S, KEY_DOWN],
+	&"attack": [KEY_J], &"jump": [KEY_K, KEY_SPACE], &"dodge": [KEY_L], &"special": [KEY_I], &"taunt": [KEY_O],
+}
+## Controller: Richtungen liegen fest auf Stick und Steuerkreuz.
+const DEFAULT_PAD := {
+	&"attack": JOY_BUTTON_X, &"jump": JOY_BUTTON_A, &"dodge": JOY_BUTTON_B,
+	&"special": JOY_BUTTON_Y, &"taunt": JOY_BUTTON_RIGHT_SHOULDER,
+}
+## Pause, Menü und Debug-Tasten lassen sich nicht belegen.
+const RESERVED_KEYS := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6]
+const RESERVED_BUTTONS := [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_GUIDE,
+	JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]
+const PAD_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_LEFT_STICK: "LS", JOY_BUTTON_RIGHT_STICK: "RS",
+}
 
 const KEYBOARD := -1
 const NONE := -2
@@ -16,6 +43,10 @@ const STICK_DEADZONE := 0.5
 
 ## Gerät je Slot: KEYBOARD, eine Joypad-ID oder NONE.
 var slot_device: Array[int] = [NONE, NONE, NONE, NONE]
+## Aktion -> Liste von Tasten (physical keycodes)
+var keys: Dictionary = default_keys()
+## Aktion -> Controller-Knopf
+var pad: Dictionary = default_pad()
 
 
 ## Prüft, ob ein freies Gerät beitreten will. Gibt die neuen Slots zurück.
@@ -54,24 +85,11 @@ func read_device(device: int) -> int:
 
 func _read_keyboard() -> int:
 	var b := 0
-	if _key(KEY_A) or _key(KEY_LEFT):
-		b |= InputBits.LEFT
-	if _key(KEY_D) or _key(KEY_RIGHT):
-		b |= InputBits.RIGHT
-	if _key(KEY_W) or _key(KEY_UP):
-		b |= InputBits.UP
-	if _key(KEY_S) or _key(KEY_DOWN):
-		b |= InputBits.DOWN
-	if _key(KEY_J):
-		b |= InputBits.ATTACK
-	if _key(KEY_K) or _key(KEY_SPACE):
-		b |= InputBits.JUMP
-	if _key(KEY_L):
-		b |= InputBits.DODGE
-	if _key(KEY_I):
-		b |= InputBits.SPECIAL
-	if _key(KEY_O):
-		b |= InputBits.TAUNT
+	for action: StringName in keys:
+		for k: int in keys[action]:
+			if _key(k):
+				b |= ACTION_BITS[action]
+				break
 	return b
 
 
@@ -89,17 +107,87 @@ func _read_joypad(device: int) -> int:
 		b |= InputBits.UP
 	if ay > STICK_DEADZONE or Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN):
 		b |= InputBits.DOWN
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_X):
-		b |= InputBits.ATTACK
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_A):
-		b |= InputBits.JUMP
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_B):
-		b |= InputBits.DODGE
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_Y):
-		b |= InputBits.SPECIAL
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER):
-		b |= InputBits.TAUNT
+	for action: StringName in pad:
+		if Input.is_joy_button_pressed(device, pad[action]):
+			b |= ACTION_BITS[action]
 	return b
+
+
+# --- Tastenbelegung --------------------------------------------------------------
+
+static func default_keys() -> Dictionary:
+	var d := {}
+	for a: StringName in DEFAULT_KEYS:
+		d[a] = (DEFAULT_KEYS[a] as Array).duplicate()
+	return d
+
+
+static func default_pad() -> Dictionary:
+	return DEFAULT_PAD.duplicate()
+
+
+static func is_direction(action: StringName) -> bool:
+	return action in [&"left", &"right", &"up", &"down"]
+
+
+## Neue Haupttaste für eine Aktion. Gehört die Taste schon einer anderen
+## Aktion, bekommt die dafür die bisherige Haupttaste (Tausch).
+func bind_key(action: StringName, keycode: int) -> bool:
+	if keycode in RESERVED_KEYS or not keys.has(action):
+		return false
+	var own: Array = keys[action]
+	var old: int = own[0]
+	if old == keycode:
+		return true
+	for a: StringName in keys:
+		var list: Array = keys[a]
+		if a != action and keycode in list:
+			list[list.find(keycode)] = old
+			keys[a] = _unique(list)
+	own.erase(keycode)  # war vielleicht schon Zweitbelegung
+	own[0] = keycode
+	keys[action] = _unique(own)
+	return true
+
+
+## Neuer Controller-Knopf. Bei Doppelbelegung wird getauscht.
+func bind_pad(action: StringName, button: int) -> bool:
+	if button in RESERVED_BUTTONS or not pad.has(action):
+		return false
+	var old: int = pad[action]
+	for a: StringName in pad:
+		if a != action and pad[a] == button:
+			pad[a] = old
+	pad[action] = button
+	return true
+
+
+static func _unique(list: Array) -> Array:
+	var out := []
+	for k in list:
+		if not k in out:
+			out.append(k)
+	return out
+
+
+static func key_name(keycode: int) -> String:
+	match keycode:
+		KEY_SPACE:
+			return "Leertaste"
+		KEY_LEFT:
+			return "←"
+		KEY_RIGHT:
+			return "→"
+		KEY_UP:
+			return "↑"
+		KEY_DOWN:
+			return "↓"
+	return OS.get_keycode_string(keycode)
+
+
+## Knopfnamen wie auf dem Xbox-Controller.
+static func button_name(button: int) -> String:
+	return PAD_NAMES.get(button, "Knopf %d" % button)
 
 
 func device_name(slot: int) -> String:

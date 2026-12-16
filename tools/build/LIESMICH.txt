@@ -1,0 +1,27 @@
+FIST CLASS DELIVERY – Spieltest-Build (Vertical Slice)
+=====================================================
+
+Starten
+- Windows: FistClassDelivery.exe doppelklicken. Windows warnt eventuell,
+  weil die Datei nicht signiert ist: "Weitere Informationen" -> "Trotzdem
+  ausführen".
+- Linux: FistClassDelivery.x86_64 ausführbar machen (chmod +x) und starten.
+
+Steuerung (in den Optionen umbelegbar)
+  Aktion        Tastatur           Controller (Xbox)
+  Laufen        WASD / Pfeile      Stick / Steuerkreuz
+  Angriff       J                  X
+  Sprung        K / Leertaste      A
+  Ausweichen    L                  B
+  Spezial       I                  Y
+  Super         I + K              Y + A
+  Spott / Koop  O                  RB
+  Pause         Esc                Start
+
+Koop: Bis zu 4 Spieler. Freies Gerät: Angriff oder Sprung drücken zum
+Beitreten, auch mitten im Level.
+
+Spielstand und Einstellungen liegen im Benutzerordner von Godot
+(Windows: %APPDATA%\Godot\app_userdata\Fist Class Delivery).
+
+Feedback bitte mit Zeitpunkt, Held und was passiert ist.

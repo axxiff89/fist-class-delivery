@@ -32,6 +32,9 @@ var sfx_volume: int = 100
 ## Bildschirmwackeln: 0 aus, 1 schwach, 2 normal.
 var screen_shake: int = 2
 var damage_numbers: bool = true
+## Tastenbelegung (Aktion -> Tasten) und Controller-Knöpfe; leer = Standard.
+var key_bindings: Dictionary = {}
+var pad_bindings: Dictionary = {}
 ## Stufen, durch die die Lautstärke-Knöpfe schalten.
 const VOLUME_STEPS: Array[int] = [100, 80, 60, 40, 20, 0]
 
@@ -178,6 +181,8 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	cfg.set_value("settings", "screen_shake", screen_shake)
 	cfg.set_value("settings", "damage_numbers", damage_numbers)
+	cfg.set_value("controls", "keys", key_bindings)
+	cfg.set_value("controls", "pad", pad_bindings)
 	return cfg.save(path)
 
 
@@ -198,7 +203,31 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.sfx_volume = cfg.get_value("settings", "sfx_volume", 100)
 	p.screen_shake = clampi(cfg.get_value("settings", "screen_shake", 2), 0, 2)
 	p.damage_numbers = cfg.get_value("settings", "damage_numbers", true)
+	p.key_bindings = cfg.get_value("controls", "keys", {})
+	p.pad_bindings = cfg.get_value("controls", "pad", {})
 	return p
+
+
+## Belegung in den Router übernehmen (fehlende Aktionen = Standard).
+func apply_bindings(router: InputRouter) -> void:
+	router.keys = InputRouter.default_keys()
+	router.pad = InputRouter.default_pad()
+	for a in key_bindings:
+		if router.keys.has(StringName(a)):
+			router.keys[StringName(a)] = (key_bindings[a] as Array).duplicate()
+	for a in pad_bindings:
+		if router.pad.has(StringName(a)):
+			router.pad[StringName(a)] = int(pad_bindings[a])
+
+
+## Belegung aus dem Router merken.
+func store_bindings(router: InputRouter) -> void:
+	key_bindings = {}
+	for a: StringName in router.keys:
+		key_bindings[String(a)] = (router.keys[a] as Array).duplicate()
+	pad_bindings = {}
+	for a: StringName in router.pad:
+		pad_bindings[String(a)] = router.pad[a]
 
 
 ## Nächste Lautstärke-Stufe (100 -> 80 -> ... -> 0 -> 100).

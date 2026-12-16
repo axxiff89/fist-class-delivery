@@ -1,0 +1,86 @@
+name: Spieltest-Build
+
+# Baut nach jedem Merge auf main spielbare Versionen für Windows und Linux
+# und legt sie im Release "spieltest" ab (immer der neueste Stand).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Änderungen am Export selbst werden schon im PR geprüft (ohne Release).
+  pull_request:
+    paths:
+      - export_presets.cfg
+      - .github/workflows/build.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spieltest-build
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot laden
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          rm godot.zip
+
+      - name: Export-Vorlagen aus dem Cache
+        id: templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-templates-${{ env.GODOT_VERSION }}-win-linux
+
+      - name: Export-Vorlagen laden
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz "templates/version.txt" "templates/linux_*.x86_64" "templates/windows_*_x86_64.exe"
+          dir="$HOME/.local/share/godot/export_templates/$(cat templates/version.txt)"
+          mkdir -p "$dir"
+          mv templates/* "$dir/"
+          rm -rf templates templates.tpz
+
+      - name: Projekt importieren
+        run: ./godot --headless --import --path .
+
+      - name: Exportieren
+        run: |
+          mkdir -p build/windows build/linux
+          ./godot --headless --path . --export-release "Windows" build/windows/FistClassDelivery.exe
+          ./godot --headless --path . --export-release "Linux" build/linux/FistClassDelivery.x86_64
+          test -s build/windows/FistClassDelivery.exe
+          test -s build/linux/FistClassDelivery.x86_64
+
+      - name: Packen
+        run: |
+          cp tools/build/LIESMICH.txt build/windows/
+          cp tools/build/LIESMICH.txt build/linux/
+          chmod +x build/linux/FistClassDelivery.x86_64
+          (cd build/windows && zip -q -r ../FistClassDelivery-Windows.zip .)
+          (cd build/linux && zip -q -r ../FistClassDelivery-Linux.zip .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spieltest-build
+          path: build/*.zip
+
+      - name: Release "spieltest" erneuern
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete spieltest --yes --cleanup-tag || true
+          gh release create spieltest build/FistClassDelivery-Windows.zip build/FistClassDelivery-Linux.zip \
+            --prerelease --target "${GITHUB_SHA}" --title "Spieltest-Build (neuester Stand von main)" \
+            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Windows: ZIP entpacken, FistClassDelivery.exe starten. Linux: ZIP entpacken, FistClassDelivery.x86_64 starten. Steuerung und Hinweise: LIESMICH.txt."

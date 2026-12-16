@@ -16,6 +16,7 @@ const PANEL := Color(0.05, 0.03, 0.1, 0.88)
 const LOBBY_COUNTDOWN := 45
 
 var progress: Progress
+var router: InputRouter
 ## Spielbare Helden (Basisdaten).
 var heroes: Array[FighterData] = []
 ## Heldenauswahl je Slot: {"hero": int, "costume": int, "ready": bool, "prev": int} oder null.
@@ -105,17 +106,47 @@ func show_options(focus: String = "") -> void:
 		[tr("Effekte: %s") % _percent(progress.sfx_volume), "sfx_volume"],
 		[tr("Bildschirmwackeln: %s") % tr(SHAKE_NAMES[progress.screen_shake]), "screen_shake"],
 		[tr("Schadenszahlen: %s") % (tr("an") if progress.damage_numbers else tr("aus")), "damage_numbers"],
-		[tr("Zurück"), "back"],
-	], 240, 6, focus)
+		[tr("Tastenbelegung"), "controls"],
+		[tr("Zurück"), "options_back"],
+	], 240, 5, focus)
 
 
-func show_pause() -> void:
+const ACTION_NAMES := {
+	&"left": "Links", &"right": "Rechts", &"up": "Hoch", &"down": "Runter", &"attack": "Angriff",
+	&"jump": "Sprung", &"dodge": "Ausweichen", &"special": "Spezial", &"taunt": "Spott / Koop",
+}
+
+
+## Tastenbelegung. waiting: Aktion, für die gerade eine Taste erwartet wird.
+func show_controls(focus: String = "", waiting: StringName = &"") -> void:
+	clear()
+	_dim(0.8)
+	_label(tr("TASTENBELEGUNG"), Vector2(0, 8), 640, 18, YELLOW)
+	var entries := []
+	for a: StringName in InputRouter.ACTIONS:
+		var key_text := " / ".join((router.keys[a] as Array).map(func(k): return tr(InputRouter.key_name(k))))
+		var pad_text := tr("Stick / Steuerkreuz") if InputRouter.is_direction(a) else InputRouter.button_name(router.pad[a])
+		entries.append(["%s:  %s  ·  %s" % [tr(ACTION_NAMES[a]), key_text, pad_text], "bind:%s" % a])
+	entries.append([tr("Standard wiederherstellen"), "reset_bindings"])
+	entries.append([tr("Zurück"), "controls_back"])
+	var hint := tr("Aktion wählen, dann neue Taste oder Controller-Knopf drücken.")
+	if waiting != &"":
+		hint = tr("Neue Taste oder Knopf für „%s“ drücken … (Esc: abbrechen)") % tr(ACTION_NAMES[waiting])
+	_label(hint, Vector2(0, 32), 640, 10, YELLOW if waiting != &"" else Color(1, 1, 1, 0.6))
+	_buttons(Vector2(150, 50), entries, 340, 1, focus)
+
+
+## reason: wer oder was pausiert hat (z. B. "P2 hat pausiert").
+func show_pause(reason: String = "", focus: String = "") -> void:
 	clear()
 	_dim(0.6)
-	_label(tr("PAUSE"), Vector2(0, 80), 640, 26, Color.WHITE)
+	_label(tr("PAUSE"), Vector2(0, 70), 640, 26, Color.WHITE)
+	if reason != "":
+		_label(reason, Vector2(0, 104), 640, 11, YELLOW)
 	_buttons(Vector2(240, 130), [
-		[tr("Weiter"), "resume"], [tr("Neu starten"), "restart"], [tr("Zum Titel"), "to_title"],
-	])
+		[tr("Weiter"), "resume"], [tr("Optionen"), "pause_options"], [tr("Neu starten"), "restart"],
+		[tr("Zum Titel"), "to_title"],
+	], 160, 6, focus)
 
 
 func show_game_over() -> void:
