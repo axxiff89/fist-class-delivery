@@ -268,6 +268,7 @@ func _init() -> void:
 	# Boss: eine FighterData je Phase, Lebensenergie läuft durch
 	var f1 := FighterData.new()
 	f1.display_name = "Fritz Gabelmann"
+	f1.voice = &"fritz"
 	f1.max_hp = 300
 	f1.walk_speed_x = 1.6
 	f1.walk_speed_y = 1.0
@@ -289,6 +290,7 @@ func _init() -> void:
 
 	var f2 := FighterData.new()
 	f2.display_name = "Fritz Gabelmann"
+	f2.voice = &"fritz"
 	f2.max_hp = 300
 	f2.walk_speed_x = 2.6
 	f2.walk_speed_y = 1.2
@@ -307,6 +309,7 @@ func _init() -> void:
 
 	var f3 := FighterData.new()
 	f3.display_name = "Fritz Gabelmann"
+	f3.voice = &"fritz"
 	f3.max_hp = 300
 	f3.walk_speed_x = 2.3
 	f3.walk_speed_y = 1.5
@@ -505,6 +508,7 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	var light := {"hitstop": 3, "hitstun": 15, "knockback_x": 0.8, "move_x": 1.2, "move_frames": 3}
 	var hilde := FighterData.new()
 	hilde.display_name = "Oma Hilde"
+	hilde.voice = &"hilde"
 	hilde.tagline = "Schnell und technisch"
 	hilde.look = &"hilde"
 	hilde.max_hp = 90
@@ -584,6 +588,7 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	var heavy := {"hitstop": 6, "hitstun": 22, "knockback_x": 1.5, "move_x": 1.0, "move_frames": 5}
 	var bruno := FighterData.new()
 	bruno.display_name = "Bruno"
+	bruno.voice = &"bruno"
 	bruno.tagline = "Packt aus der Distanz"
 	bruno.look = &"bruno"
 	bruno.max_hp = 175
@@ -665,6 +670,7 @@ func _make_heroes(grab_strike: AttackData, throw: AttackData, team_throw: Attack
 	var kick := {"hitstop": 3, "hitstun": 16, "knockback_x": 0.9, "move_x": 1.0, "move_frames": 3}
 	var dex := FighterData.new()
 	dex.display_name = "Dex"
+	dex.voice = &"dex"
 	dex.tagline = "Allrounder mit Reichweite"
 	dex.look = &"dex"
 	dex.max_hp = 100

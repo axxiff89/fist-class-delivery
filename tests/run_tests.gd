@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_story_texts_translated", "test_feedback_settings_saved", "test_upgrade_tree", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_story_texts_translated", "test_voices_and_mix", "test_say_schedules_syllables", "test_audio_buses", "test_feedback_settings_saved", "test_upgrade_tree", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2254,6 +2254,26 @@ func test_menu_flow() -> void:
 	main._on_menu("resume")
 	main._physics_process(1.0 / 60.0)
 	_check(main.screen == main.Screen.PLAYING and main.world.tick_count == t + 1, "Weiter")
+	var hero: Fighter = main.world.players[0]
+	main.effects._bubbles.clear()
+	main._hero_bark_on_event({"type": "super", "fighter": hero.id})
+	_check(main.effects._bubbles.size() == 1 and main.effects._bubbles[0].fighter == hero, "Held kommentiert seinen Super")
+	_check(main.effects._bubbles[0].text == tr(Story.hero_line(hero.data.voice, &"super", main.world.tick_count / 5 + hero.id)), "mit passendem Spruch")
+	var first_text: String = main.effects._bubbles[0].text
+	main._hero_bark_on_event({"type": "section_clear"})
+	_check(main.effects._bubbles.size() == 1 and main.effects._bubbles[0].text == first_text, "gleich danach kein zweiter Spruch")
+	main.effects._bubbles.clear()
+	main.progress.hero_barks = false
+	main._hero_bark_on_event({"type": "super", "fighter": hero.id})
+	_check(main.effects._bubbles.is_empty(), "Heldensprüche abschaltbar")
+	main.progress.hero_barks = true
+	hero.hp = hero.max_hp / 5
+	main._hero_bark_on_event({"type": "hit", "target": hero.id})
+	_check(main.effects._bubbles.size() == 1, "wenig Leben: Held sagt etwas")
+	main.effects._bubbles.clear()
+	main._hero_bark_on_event({"type": "hit", "target": hero.id})
+	_check(main.effects._bubbles.is_empty(), "aber nur einmal")
+	hero.hp = hero.max_hp
 	main.world.players[0].lives = 1
 	_knock_out(main.world, main.world.players[0])
 	main._physics_process(1.0 / 60.0)
@@ -2285,6 +2305,15 @@ func test_story_texts_translated() -> void:
 		for t in Story.FRITZ_LINES[k]:
 			_check(I18n.EN.has(t), "Fritz englisch: %s" % t.left(30))
 	_check(Story.fritz_line(&"hit", 7) != "" and Story.fritz_line(&"gibtsnicht", 0) == "", "Sprüche auswählbar")
+	var occasions: Array = Story.HERO_LINES[&"hilde"].keys()
+	for voice in Story.HERO_LINES:
+		_check(voice in GameAudio.SPEAKERS, "Stimme %s gibt es" % voice)
+		for occ in occasions:
+			_check(not Story.HERO_LINES[voice].get(occ, []).is_empty(), "%s hat einen Spruch für %s" % [voice, occ])
+		for occ in Story.HERO_LINES[voice]:
+			for line in Story.HERO_LINES[voice][occ]:
+				_check(I18n.EN.has(line), "Heldenspruch englisch: %s" % line.left(30))
+	_check(Story.hero_line(&"dex", &"ko", 3) != "" and Story.hero_line(&"dex", &"gibtsnicht", 0) == "", "Heldensprüche auswählbar")
 
 
 # --- Die drei Helden ------------------------------------------------------------
@@ -2595,6 +2624,92 @@ func test_sounds_load() -> void:
 	audio.free()
 
 
+## Lautheit (dB) des lautesten 100-ms-Fensters einer 16-Bit-Mono-WAV
+## (Rohdatei, die importierte Fassung ist komprimiert).
+func _loudness(sound: StringName) -> float:
+	var bytes := FileAccess.get_file_as_bytes("res://assets/sounds/%s.wav" % sound)
+	var n := (bytes.size() - 44) / 2
+	var win := 2205
+	var best := 0.0
+	var i := 0
+	while true:
+		var sum := 0.0
+		var count := 0
+		for k in range(i, mini(n, i + win)):
+			var v := bytes.decode_s16(44 + k * 2) / 32768.0
+			sum += v * v
+			count += 1
+		best = maxf(best, sqrt(sum / maxi(count, 1)))
+		i += win / 2
+		if i + win > n:
+			break
+	return linear_to_db(best)
+
+
+func test_voices_and_mix() -> void:
+	var audio := GameAudio.new()
+	for who in GameAudio.SPEAKERS:
+		for i in GameAudio.SYLLABLES:
+			var st: AudioStream = audio.streams.get(StringName("voice_%s_%d" % [who, i]))
+			_check(st != null and st.get_length() > 0.03 and st.get_length() < 0.3, "Silbe %s %d" % [who, i])
+	for d in [hilde, bruno, dex]:
+		_check(d.voice in GameAudio.SPEAKERS, "%s hat eine Stimme" % d.display_name)
+	for d in fritz:
+		_check(d.voice == &"fritz", "Fritz spricht mit Fritz' Stimme")
+	# Abmischung: Treffer vorne, Schwung und Menü-Klicks leise.
+	var loud := {}
+	for n in [&"hit_heavy", &"hit_light", &"whoosh", &"jump", &"land", &"blip", &"ko", &"coin"]:
+		loud[n] = _loudness(n)
+	_check(loud[&"hit_heavy"] > loud[&"whoosh"] + 6.0, "schwerer Treffer deutlich lauter als Schwung (%s)" % loud)
+	_check(loud[&"hit_light"] > loud[&"jump"] + 5.0, "leichter Treffer lauter als Sprung")
+	_check(loud[&"hit_light"] > loud[&"land"] + 5.0, "leichter Treffer lauter als Landung")
+	_check(loud[&"ko"] > loud[&"blip"] + 6.0, "K.o. lauter als Menü-Klick")
+	_check(loud[&"hit_heavy"] > loud[&"coin"], "Treffer lauter als Münze")
+	audio.free()
+
+
+func test_say_schedules_syllables() -> void:
+	var audio := GameAudio.new()
+	audio.say(&"hilde", "Kurz.")
+	_check(&"voice_hilde" in audio.played and audio.speaking == &"hilde", "Hilde spricht")
+	_check(audio._speech.size() == 2, "kurzer Satz: zwei Silben (%d)" % audio._speech.size())
+	audio.say(&"bruno", "Uuh-uuh! (Bruno trommelt sich auf die Brust und hört gar nicht mehr auf damit.)")
+	_check(audio.speaking == &"bruno" and audio._speech.size() == GameAudio.MAX_SYLLABLES, "langer Satz: höchstens %d Silben" % GameAudio.MAX_SYLLABLES)
+	for syl in audio._speech:
+		_check(String(syl.sound).begins_with("voice_bruno_"), "nur Brunos Silben")
+	var ordered := true
+	for i in range(1, audio._speech.size()):
+		ordered = ordered and int(audio._speech[i].frame) > int(audio._speech[i - 1].frame)
+	_check(ordered, "Silben nacheinander")
+	audio.say(&"dex", "Wo ist mein Rad?")
+	var rise: float = audio._speech[-1].pitch - audio._speech[-2].pitch
+	_check(rise > 0.0, "Frage geht am Ende hoch")
+	audio.say(&"niemand", "Hallo")
+	_check(audio.speaking == &"dex", "unbekannte Stimme wird ignoriert")
+	audio.stop_speech()
+	_check(audio._speech.is_empty() and audio.speaking == &"", "Sprechen abbrechen")
+	audio.free()
+
+
+func test_audio_buses() -> void:
+	GameAudio.setup_buses()
+	GameAudio.setup_buses()  # zweimal: nichts doppelt
+	var music := AudioServer.get_bus_index(GameAudio.MUSIC_BUS)
+	var voice := AudioServer.get_bus_index(GameAudio.VOICE_BUS)
+	_check(music >= 0 and voice >= 0 and AudioServer.get_bus_index(GameAudio.SFX_BUS) >= 0, "Kanäle Musik, Effekte, Stimmen")
+	_check(AudioServer.get_bus_effect_count(music) == 1, "Musik: ein Effekt")
+	var comp := AudioServer.get_bus_effect(music, 0) as AudioEffectCompressor
+	_check(comp != null and comp.sidechain == GameAudio.SFX_BUS, "Musik weicht lauten Effekten aus")
+	var master := AudioServer.get_bus_index(&"Master")
+	_check(AudioServer.get_bus_effect(master, 0) is AudioEffectHardLimiter, "Limiter auf der Summe")
+	var audio := GameAudio.new()
+	audio.set_volumes(80, 100, 0)
+	_check(AudioServer.is_bus_mute(voice), "Stimmen stumm schaltbar")
+	audio.set_volumes(80, 100, 100)
+	_check(not AudioServer.is_bus_mute(voice), "Stimmen wieder an")
+	audio.free()
+
+
 func test_event_sounds() -> void:
 	_check(GameAudio.event_sound({"type": "hit", "strength": 3}) == &"hit_light", "leichter Treffer")
 	_check(GameAudio.event_sound({"type": "hit", "strength": 8}) == &"hit_heavy", "schwerer Treffer")
@@ -2698,12 +2813,16 @@ func _level_hp(p: Progress, base: FighterData) -> int:
 func test_feedback_settings_saved() -> void:
 	var p := Progress.new()
 	_check(p.screen_shake == 2 and p.damage_numbers, "Standard: volles Wackeln, Schadenszahlen an")
+	_check(p.voice_volume == 100 and p.hero_barks, "Standard: Stimmen laut, Heldensprüche an")
 	p.screen_shake = 0
 	p.damage_numbers = false
+	p.voice_volume = 40
+	p.hero_barks = false
 	var path := "user://test_feedback.cfg"
 	p.save(path)
 	var q := Progress.load_from(path)
 	_check(q.screen_shake == 0 and not q.damage_numbers, "Wackeln und Schadenszahlen werden gespeichert")
+	_check(q.voice_volume == 40 and not q.hero_barks, "Stimmen und Heldensprüche werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 

@@ -48,6 +48,9 @@ var sfx_volume: int = 100
 ## Bildschirmwackeln: 0 aus, 1 schwach, 2 normal.
 var screen_shake: int = 2
 var damage_numbers: bool = true
+var voice_volume: int = 100
+## Sprechblasen der Helden im Kampf.
+var hero_barks: bool = true
 ## Tastenbelegung (Aktion -> Tasten) und Controller-Knöpfe; leer = Standard.
 var key_bindings: Dictionary = {}
 var pad_bindings: Dictionary = {}
@@ -242,6 +245,8 @@ func save(path: String = DEFAULT_PATH) -> Error:
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	cfg.set_value("settings", "screen_shake", screen_shake)
 	cfg.set_value("settings", "damage_numbers", damage_numbers)
+	cfg.set_value("settings", "voice_volume", voice_volume)
+	cfg.set_value("settings", "hero_barks", hero_barks)
 	cfg.set_value("controls", "keys", key_bindings)
 	cfg.set_value("controls", "pad", pad_bindings)
 	return cfg.save(path)
@@ -265,6 +270,8 @@ static func load_from(path: String = DEFAULT_PATH) -> Progress:
 	p.sfx_volume = cfg.get_value("settings", "sfx_volume", 100)
 	p.screen_shake = clampi(cfg.get_value("settings", "screen_shake", 2), 0, 2)
 	p.damage_numbers = cfg.get_value("settings", "damage_numbers", true)
+	p.voice_volume = cfg.get_value("settings", "voice_volume", 100)
+	p.hero_barks = cfg.get_value("settings", "hero_barks", true)
 	p.key_bindings = cfg.get_value("controls", "keys", {})
 	p.pad_bindings = cfg.get_value("controls", "pad", {})
 	return p

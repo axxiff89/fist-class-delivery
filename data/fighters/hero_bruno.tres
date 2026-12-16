@@ -73,6 +73,7 @@ body_height = 96
 body_depth = 6
 color = Color(0.41960785, 0.32941177, 0.27450982, 1)
 sprite = ExtResource("9_xm5eq")
+voice = &"bruno"
 combo_start = ExtResource("2_fi3s6")
 air_attack = ExtResource("1_rsxnb")
 special = ExtResource("8_6v3ae")

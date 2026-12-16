@@ -153,18 +153,20 @@ const SHAKE_NAMES := ["aus", "schwach", "normal"]
 func show_options(focus: String = "") -> void:
 	clear()
 	_dim(0.75)
-	_label(tr("OPTIONEN"), Vector2(0, 40), 640, 22, YELLOW)
+	_label(tr("OPTIONEN"), Vector2(0, 22), 640, 22, YELLOW)
 	var lang := "Deutsch" if TranslationServer.get_locale().begins_with("de") else "English"
-	_buttons(Vector2(200, 100), [
+	_buttons(Vector2(200, 62), [
 		[tr("Sprache: %s") % lang, "language"],
 		[tr("Vollbild: %s") % (tr("an") if progress.fullscreen else tr("aus")), "fullscreen"],
 		[tr("Musik: %s") % _percent(progress.music_volume), "music_volume"],
 		[tr("Effekte: %s") % _percent(progress.sfx_volume), "sfx_volume"],
+		[tr("Stimmen: %s") % _percent(progress.voice_volume), "voice_volume"],
+		[tr("Heldensprüche: %s") % (tr("an") if progress.hero_barks else tr("aus")), "hero_barks"],
 		[tr("Bildschirmwackeln: %s") % tr(SHAKE_NAMES[progress.screen_shake]), "screen_shake"],
 		[tr("Schadenszahlen: %s") % (tr("an") if progress.damage_numbers else tr("aus")), "damage_numbers"],
 		[tr("Tastenbelegung"), "controls"],
 		[tr("Zurück"), "options_back"],
-	], 240, 5, focus)
+	], 240, 2, focus)
 
 
 const ACTION_NAMES := {

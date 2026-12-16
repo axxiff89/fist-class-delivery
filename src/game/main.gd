@@ -38,6 +38,14 @@ var _after_cutscene: Callable
 ## Fritz' Sprüche: nicht öfter als alle paar Sekunden.
 var _bark_tick := -1000
 var _fritz_low_said := false
+## Heldensprüche: Abstand zwischen zwei Sprüchen (Ticks) und je Held.
+const HERO_BARK_GAP := 200
+const HERO_BARK_SAME := 540
+var _hero_bark_tick := -1000
+var _hero_last: Dictionary = {}  # Fighter.id -> Tick
+var _low_said: Dictionary = {}  # Fighter.id -> true, bis wieder halbwegs fit
+## Verzögerte Sprüche: [{at, fighter, occasion}]
+var _pending_barks: Array[Dictionary] = []
 var audio: GameAudio
 ## Kostüm je Slot aus der Heldenauswahl (&"?" = das im Laden gewählte).
 var slot_costume: Array[StringName] = [&"?", &"?", &"?", &"?"]
@@ -74,13 +82,14 @@ func _ready() -> void:
 	_apply_fullscreen()
 	audio = GameAudio.new()
 	add_child(audio)
-	audio.set_volumes(progress.music_volume, progress.sfx_volume)
+	audio.set_volumes(progress.music_volume, progress.sfx_volume, progress.voice_volume)
 	effects.show_numbers = progress.damage_numbers
 	progress.apply_bindings(router)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	cutscene = CutsceneView.new()
 	cutscene.portraits = {&"hilde": HEROES[0], &"bruno": HEROES[1], &"dex": HEROES[2], &"fritz": FRITZ[2]}
 	cutscene.finished.connect(_on_cutscene_finished)
+	cutscene.line_started.connect(func(who: StringName, text: String) -> void: audio.say(who, text))
 	add_child(cutscene)
 	menus = Menus.new()
 	menus.progress = progress
@@ -120,6 +129,10 @@ func _reset() -> void:
 	_prev_state.clear()
 	_bark_tick = -1000
 	_fritz_low_said = false
+	_hero_bark_tick = -1000
+	_hero_last.clear()
+	_low_said.clear()
+	_pending_barks.clear()
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
 		if router.slot_device[slot] != InputRouter.NONE:
@@ -162,6 +175,7 @@ func _physics_process(_delta: float) -> void:
 	if world.game_over:
 		_game_over()
 	for e in world.events:
+		_hero_bark_on_event(e)
 		if e.type == "hit":
 			_on_hit(e)
 			_fritz_bark_on_hit(e)
@@ -262,6 +276,7 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 18), tr("JONGLAGE x%d") % e.count, Color("ffd23f"), 10)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("TEAMWURF!"), Color("4fb3d9"))
+	_run_pending_barks()
 	_watch_impacts()
 	effects.advance()
 	_sync_views()
@@ -298,6 +313,7 @@ func _fritz_bark(occasion: StringName, force: bool = false) -> void:
 		return
 	_bark_tick = world.tick_count
 	effects.add_bubble(b, tr(text))
+	audio.say(b.data.voice, tr(text))
 
 
 func _fritz_bark_on_hit(e: Dictionary) -> void:
@@ -312,6 +328,90 @@ func _fritz_bark_on_hit(e: Dictionary) -> void:
 			_fritz_bark(&"low", true)
 		elif e.get("heavy", false):
 			_fritz_bark(&"hurt")
+
+
+## Ein Held sagt etwas. force: Abstände zu anderen Sprüchen ignorieren.
+func _hero_bark(f: Fighter, occasion: StringName, force: bool = false) -> bool:
+	if f == null or f.team != 0 or f.data.voice == &"" or not progress.hero_barks or f.hp <= 0:
+		return false
+	var now := world.tick_count
+	if not force and (now - _hero_bark_tick < HERO_BARK_GAP or now - int(_hero_last.get(f.id, -10000)) < HERO_BARK_SAME
+			or now - _bark_tick < 90):
+		return false
+	var text := Story.hero_line(f.data.voice, occasion, now / 5 + f.id)
+	if text == "":
+		return false
+	_hero_bark_tick = now
+	_hero_last[f.id] = now
+	effects.add_bubble(f, tr(text))
+	audio.say(f.data.voice, tr(text))
+	return true
+
+
+func _hero_bark_later(f: Fighter, occasion: StringName, delay: int) -> void:
+	if f != null:
+		_pending_barks.append({"at": world.tick_count + delay, "fighter": f.id, "occasion": occasion})
+
+
+func _run_pending_barks() -> void:
+	for pb in _pending_barks.duplicate():
+		if world.tick_count >= int(pb.at):
+			_pending_barks.erase(pb)
+			_hero_bark(world.fighter_by_id(pb.fighter), pb.occasion, true)
+
+
+## Irgendein Held, der gerade mitspielt (wechselt mit der Zeit).
+func _some_hero() -> Fighter:
+	var alive: Array[Fighter] = []
+	for p in world.players:
+		if p != null and p.hp > 0:
+			alive.append(p)
+	return null if alive.is_empty() else alive[world.tick_count % alive.size()]
+
+
+## Wann die Helden etwas sagen. Seltene Anlässe immer, häufige (K.o.,
+## Abschnitt geschafft) nur ab und zu.
+func _hero_bark_on_event(e: Dictionary) -> void:
+	match String(e.type):
+		"fight_start":
+			if e.index == 0:
+				_hero_bark_later(_some_hero(), &"start", 30)
+		"section_clear":
+			if world.tick_count % 2 == 0:
+				_hero_bark(_some_hero(), &"clear")
+		"ko":
+			var slot: int = e.get("slot", -1)
+			var f: Fighter = world.players[slot] if slot >= 0 and slot < world.players.size() else null
+			if world.boss != null and e.fighter == world.boss.id:
+				_hero_bark_later(f if f != null else _some_hero(), &"win", 70)
+			elif world.tick_count % 3 == 0:
+				_hero_bark(f, &"ko")
+		"super":
+			_hero_bark(world.fighter_by_id(e.fighter), &"super", true)
+		"revive":
+			_hero_bark_later(world.fighter_by_id(e.fighter), &"revive", 20)
+		"item_eat":
+			_hero_bark(world.fighter_by_id(e.fighter), &"pudding", true)
+		"item_pickup":
+			if e.item == &"walker":
+				_hero_bark(world.fighter_by_id(e.fighter), &"walker")
+		"team_hit":
+			if world.tick_count % 2 == 0:
+				_hero_bark(world.fighter_by_id(e.a), &"team")
+		"life_lost":
+			_low_said.erase(e.fighter)
+			_hero_bark_later(world.fighter_by_id(e.fighter), &"life_lost", 40)
+		"boss_intro":
+			_hero_bark_later(_some_hero(), &"boss", 150)
+		"hit":
+			var t := world.fighter_by_id(e.target)
+			if t == null or t.team != 0:
+				return
+			if t.hp * 2 > t.max_hp:
+				_low_said.erase(t.id)
+			elif t.hp * 4 < t.max_hp and not _low_said.has(t.id):
+				_low_said[t.id] = true
+				_hero_bark(t, &"low", true)
 
 
 func _add_shake(amount: int, dir: Vector2 = Vector2.ZERO) -> void:
@@ -393,6 +493,7 @@ func _play_cutscene(scene: Array, then: Callable) -> void:
 
 
 func _on_cutscene_finished() -> void:
+	audio.stop_speech()
 	if _after_cutscene.is_valid():
 		var then := _after_cutscene
 		_after_cutscene = Callable()
@@ -500,14 +601,21 @@ func _on_menu(act: String) -> void:
 			_apply_fullscreen()
 			progress.save()
 			menus.show_options("fullscreen")
-		"music_volume", "sfx_volume":
+		"music_volume", "sfx_volume", "voice_volume":
 			if parts[0] == "music_volume":
 				progress.music_volume = Progress.next_volume(progress.music_volume)
-			else:
+			elif parts[0] == "sfx_volume":
 				progress.sfx_volume = Progress.next_volume(progress.sfx_volume)
-			audio.set_volumes(progress.music_volume, progress.sfx_volume)
+			else:
+				progress.voice_volume = Progress.next_volume(progress.voice_volume)
+				audio.say(&"hilde", tr(Story.hero_line(&"hilde", &"pudding", 1)))
+			audio.set_volumes(progress.music_volume, progress.sfx_volume, progress.voice_volume)
 			progress.save()
 			menus.show_options(parts[0])
+		"hero_barks":
+			progress.hero_barks = not progress.hero_barks
+			progress.save()
+			menus.show_options("hero_barks")
 		"screen_shake":
 			progress.screen_shake = (progress.screen_shake + 2) % 3  # normal -> schwach -> aus
 			progress.save()

@@ -5,6 +5,8 @@ extends CanvasLayer
 ## Esc/Start. Meldet das Ende über das Signal finished.
 
 signal finished
+## Eine neue Zeile beginnt (für die Brabbel-Stimme).
+signal line_started(who: StringName, text: String)
 
 const YELLOW := Color("ffd23f")
 const OUTLINE := Color("1d1626")
@@ -39,6 +41,8 @@ func play(scene: Array) -> void:
 	visible = not lines.is_empty()
 	if lines.is_empty():
 		finished.emit()
+	else:
+		line_started.emit(lines[0].who, current_text())
 
 
 func is_playing() -> bool:
@@ -60,6 +64,8 @@ func advance() -> void:
 	_shown = 0.0
 	if index >= lines.size():
 		_end()
+	else:
+		line_started.emit(lines[index].who, current_text())
 
 
 func skip() -> void:

@@ -53,3 +53,61 @@ static func fritz_line(occasion: StringName, pick: int) -> String:
 	if lines.is_empty():
 		return ""
 	return lines[absi(pick) % lines.size()]
+
+
+## Heldensprüche im Kampf. Schlüssel = Stimme der Figur (FighterData.voice),
+## dann Anlass. Bruno spricht nur Gorilla.
+const HERO_LINES := {
+	&"hilde": {
+		&"start": ["Zack, zack! Der Pudding wartet nicht.", "Jacke an, Gebiss rein, los geht's!",
+			"Ich hab drei Telefonanbieter überlebt. Euch schaff ich auch."],
+		&"ko": ["Und tschüss!", "Das war Masche eins.", "Früher hatte man noch Respekt!",
+			"Rechts stricken, links hauen.", "Ab in die Ecke, junger Mann!"],
+		&"super": ["Jetzt wird abgekettelt!", "Omas Expresslieferung!"],
+		&"low": ["Mein Kreislauf …", "Wo ist der Pudding, wenn man ihn braucht?"],
+		&"revive": ["Danke, Schätzchen!", "Ich war nur kurz im Mittagsschlaf."],
+		&"pudding": ["Vanille! Wie bei Mutti.", "Hmm, Donnerstagspudding."],
+		&"walker": ["Mein Rollator! Jetzt mit Allradantrieb.", "Platz da, hier kommt Gehhilfe!"],
+		&"team": ["So macht man das im Team!", "Wie beim Seniorentanz!"],
+		&"life_lost": ["Das hat gezwickt.", "Moment, wo ist meine Brille?"],
+		&"boss": ["Herr Gabelmann, Sie haben etwas, das uns gehört!"],
+		&"win": ["Pudding gerettet. Jetzt ein Nickerchen."],
+		&"clear": ["Weiter, Kinder!", "Nächster Raum, bitte!"],
+	},
+	&"bruno": {
+		&"start": ["Uuh-uuh! (Bruno trommelt sich auf die Brust.)", "Uuh! (Bruno macht Dehnübungen.)"],
+		&"ko": ["Uuh-AAH!", "Hu-hu-hu!", "(Bruno verbeugt sich wie in der Manege.)", "UUH!"],
+		&"super": ["UUUUH-AAAAH!"],
+		&"low": ["Uuh … (Bruno sieht sich nach Bananen um.)"],
+		&"revive": ["Uuh! (Bruno umarmt alle viel zu fest.)"],
+		&"pudding": ["Mmmh-uuh! (Bruno isst den Pudding samt Becher.)"],
+		&"walker": ["Uuh? (Bruno stemmt den Rollator wie eine Hantel.)"],
+		&"team": ["Uuh-uuh! (Bruno will noch ein High Five.)"],
+		&"life_lost": ["Uuuh … (Bruno schmollt.)"],
+		&"boss": ["UUH! (Bruno zeigt auf den Pudding.)"],
+		&"win": ["Uuh-uuh-uuh! (Freudentanz)"],
+		&"clear": ["Uuh! (Bruno winkt: weiter!)"],
+	},
+	&"dex": {
+		&"start": ["Zustellfenster: jetzt!", "Kette geölt, Klingel geputzt. Los!"],
+		&"ko": ["Zugestellt!", "Unterschrift nicht nötig.", "Sendung abgeschlossen!", "Klingeling!",
+			"Bitte Radweg freihalten!"],
+		&"super": ["Same-Day-Delivery!", "Vollgas, auch bergauf!"],
+		&"low": ["Platten! Ich hab einen Platten!", "Brauch mal kurz Luft …"],
+		&"revive": ["Danke! Neuer Schlauch!", "Zurück im Sattel!"],
+		&"pudding": ["Proviant für die Strecke!"],
+		&"walker": ["Kein Rennrad, aber es rollt!"],
+		&"team": ["Staffelübergabe!", "Teamlieferung!"],
+		&"life_lost": ["Sturz in der Kurve!"],
+		&"boss": ["Ihr Paket hat Verspätung. Wir nicht!"],
+		&"win": ["Sendungsstatus: zugestellt."],
+		&"clear": ["Nächste Adresse!", "Abschnitt erledigt. Weiter!"],
+	},
+}
+
+
+static func hero_line(voice: StringName, occasion: StringName, pick: int) -> String:
+	var lines: Array = HERO_LINES.get(voice, {}).get(occasion, [])
+	if lines.is_empty():
+		return ""
+	return lines[absi(pick) % lines.size()]

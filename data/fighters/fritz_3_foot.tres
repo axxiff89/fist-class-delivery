@@ -18,6 +18,7 @@ body_height = 86
 body_depth = 6
 color = Color(0.5411765, 0.42745098, 0.2901961, 1)
 sprite = ExtResource("6_u6yyd")
+voice = &"fritz"
 combo_start = ExtResource("1_i1nub")
 special = ExtResource("5_g5fx4")
 attack_armor = 8
