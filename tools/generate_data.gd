@@ -278,6 +278,8 @@ func _init() -> void:
 	f1.stay_on_screen = true
 	f1.look = &"forklift"
 	f1.knockdown_frames = 60
+	f1.sprite = _sprite_sheet("fritz_forklift", {
+		&"fritz_forklift_charge": &"attack", &"fritz_pallet_throw": &"throw"})
 	_save(f1, "res://data/fighters/fritz_1_forklift.tres")
 
 	var f2 := FighterData.new()
@@ -295,6 +297,7 @@ func _init() -> void:
 	f2.hover_height = 60
 	f2.stay_on_screen = true
 	f2.look = &"shelf"
+	f2.sprite = _sprite_sheet("fritz_shelf", {&"fritz_crate_drop": &"attack"})
 	_save(f2, "res://data/fighters/fritz_2_shelf.tres")
 
 	var f3 := FighterData.new()
@@ -316,6 +319,7 @@ func _init() -> void:
 	f3.look = &"foot"
 	f3.knockdown_frames = 40
 	f3.getup_frames = 18
+	f3.sprite = _sprite_sheet("fritz_foot", {&"fritz_rage_rush": &"rage"})
 	_save(f3, "res://data/fighters/fritz_3_foot.tres")
 
 	# --- Level: Mega-Verteilzentrum ------------------------------------------

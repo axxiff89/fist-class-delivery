@@ -181,8 +181,7 @@ Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 
 ## Pixel-Art
 
-Alle Helden und Gegner haben echte Sprite-Sheets, nur Fritz Gabelmann ist
-noch Platzhalter. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
+Alle Helden, Gegner und Boss Fritz Gabelmann haben echte Sprite-Sheets. Regeln aus dem Design-Dokument: 640x360, Figuren 80-96 px hoch,
 höchstens 24 Farben pro Figur, farbiger dunkler Umriss, Licht von oben links,
 Kostüme per Paletten-Tausch.
 
@@ -191,6 +190,7 @@ python3 tools/sprites/make_hilde.py      # braucht Pillow
 python3 tools/sprites/make_bruno.py
 python3 tools/sprites/make_dex.py
 python3 tools/sprites/make_enemies.py    # Packer, Verkäufer, Bot, Drohne
+python3 tools/sprites/make_fritz.py      # drei Sheets, eins pro Bossphase
 godot --headless --path . --script res://tools/generate_data.gd
 ```
 
@@ -209,6 +209,13 @@ godot --headless --path . --script res://tools/generate_data.gd
   (Anzug, Headset, Tablet, Sprechblase mit %), Kundenservice-Bot
   (Bildschirmgesicht mit Warteschleifen-Note, Schild, eigene Block-Animation)
   und Lieferdrohne (drehende Rotoren, Paket in der Klaue).
+- `tools/sprites/make_fritz.py`: Fritz Gabelmann (Halbglatze, Riesen-Schnurrbart,
+  Weste als Kostümfarbe, ZACK!-Krawatte) mit einem Sheet pro Phase:
+  `fritz_forklift` (144x144, Gabelstapler mit Rammen und Palettenwurf),
+  `fritz_shelf` (oben im Hochregal, eigene Animation `break` für die
+  Kaffeepause; das Regal selbst zeichnet `FighterView`) und `fritz_foot`
+  (Klemmbrett-Combo und Wutanfall `rage`). Beim Phasenwechsel tauscht
+  `FighterView` das Sheet.
 - `tools/sprites/pixel_kit.py` enthält das Gemeinsame: Teile-Leinwand mit
   Schattierung und Umriss, Gelenke, liegende Posen und das Schreiben von
   Sheet und JSON. Neue Figuren brauchen nur Materialien, Zeichenfunktion und

@@ -33,15 +33,17 @@ func _sync_sprite() -> void:
 	var sheet := f.data.sprite
 	if sprite == null:
 		sprite = Sprite2D.new()
-		sprite.texture = sheet.texture
 		sprite.centered = false
 		sprite.region_enabled = true
-		sprite.offset = -Vector2(sheet.origin)
 		sprite.material = new_sprite_material()
 		add_child(sprite)
 		overlay = Node2D.new()
 		overlay.draw.connect(_draw_overlay_layer)
 		add_child(overlay)
+	# Fritz wechselt mit der Phase auch das Sheet (Stapler, Regal, zu Fuß).
+	if sprite.texture != sheet.texture:
+		sprite.texture = sheet.texture
+		sprite.offset = -Vector2(sheet.origin)
 	sprite.region_rect = sheet.region(sheet.frame_for(f))
 	sprite.flip_h = f.facing < 0
 	sprite.position = Vector2(0, -f.h / World.FP)
@@ -108,7 +110,11 @@ func _body_rect() -> Rect2:
 
 
 func _draw_overlay_layer() -> void:
-	_draw_labels(overlay, _body_rect())
+	var rect := _body_rect()
+	if fighter.data.look == &"forklift":
+		# Das Schutzdach des Staplers ragt über die Trefferfläche hinaus.
+		rect = rect.grow_side(SIDE_TOP, 22)
+	_draw_labels(overlay, rect)
 
 
 func _base_color() -> Color:
@@ -132,6 +138,9 @@ func _draw() -> void:
 	var shadow_w := maxi(6, bw / 2 + 6 - lift / 12)
 	_ellipse(Vector2.ZERO, shadow_w, 4, Color(0, 0, 0, 0.35))
 	if sprite != null:
+		# Das Hochregal gehört nicht zum Sheet, es steht unter dem Sprite.
+		if d.look == &"shelf":
+			_draw_shelf(Rect2(-bw / 2, -lift - bh, bw, bh), f, lift)
 		return
 
 	if _blink_out():
@@ -218,7 +227,7 @@ func _draw_labels(ci: CanvasItem, body: Rect2) -> void:
 	var f := fighter
 	var d := f.data
 	var lift := f.h / World.FP
-	var bh := d.body_height
+	var bh := -int(body.position.y) - lift
 	var font := ThemeDB.fallback_font
 	# Gegner kündigen ihren Schlag an.
 	if f.is_attacking() and f.attack != null and f.team != 0 \
@@ -289,17 +298,30 @@ func _draw_forklift(body: Rect2, f: Fighter, color: Color) -> void:
 
 
 func _draw_shelf(body: Rect2, f: Fighter, lift: int) -> void:
-	# Hochregal unter Fritz
+	# Hochregal unter Fritz: blaue Lochstützen, orange Traversen, Kartons
 	if lift <= 2:
 		return
-	var w := body.size.x + 30
+	var w := body.size.x + 34
 	var x0 := body.get_center().x - w / 2
-	draw_rect(Rect2(x0, -lift, 4, lift), Color("6d4c3d"))
-	draw_rect(Rect2(x0 + w - 4, -lift, 4, lift), Color("6d4c3d"))
-	draw_rect(Rect2(x0, -lift, w, 4).grow(1), OUTLINE)
-	draw_rect(Rect2(x0, -lift, w, 4), Color("6d4c3d"))
-	draw_rect(Rect2(x0 + 6, -lift / 2 - 12, 22, 14), Color("c8924a"))
-	draw_rect(Rect2(x0 + w - 30, -lift / 2 - 12, 22, 14), Color("c8924a"))
+	var upright := Color("3f5a8c")
+	var beam := Color("d98c2b")
+	for ux in [x0, x0 + w - 5]:
+		draw_rect(Rect2(ux - 1, -lift - 1, 7, lift + 1), OUTLINE)
+		draw_rect(Rect2(ux, -lift, 5, lift), upright)
+		for hy in range(-lift + 4, -2, 6):
+			draw_rect(Rect2(ux + 2, hy, 1, 2), OUTLINE)
+	var mid := -lift / 2
+	for by in [-lift, mid]:
+		draw_rect(Rect2(x0, by - 1, w, 6), OUTLINE)
+		draw_rect(Rect2(x0 + 1, by, w - 2, 4), beam)
+		draw_rect(Rect2(x0 + 1, by + 3, w - 2, 1), beam.darkened(0.3))
+	# Kartons auf der mittleren Ebene
+	for bx in [x0 + 7, x0 + w - 29]:
+		var box := Rect2(bx, mid - 14, 22, 14)
+		draw_rect(box.grow(1), OUTLINE)
+		draw_rect(box, Color("c8924a"))
+		draw_rect(Rect2(box.position.x, box.position.y, 22, 3), Color("e0ac62"))
+		draw_rect(Rect2(box.position.x + 9, box.position.y, 4, 14), Color("f2e6c8"))
 
 
 func _draw_clipboard(body: Rect2, f: Fighter) -> void:

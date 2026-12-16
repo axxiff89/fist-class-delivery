@@ -1,13 +1,14 @@
 [gd_resource type="Resource" script_class="FighterData" format=3]
 
-[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_kcu4k"]
-[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_ppa7x"]
-[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_4h8kv"]
-[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_2y6gm"]
-[ext_resource type="Resource" path="res://data/attacks/fritz_crate_drop.tres" id="5_8ro0u"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_clipboard_1.tres" id="1_ppa7x"]
+[ext_resource type="Script" path="res://src/sim/costume_data.gd" id="2_4h8kv"]
+[ext_resource type="Script" path="res://src/sim/level_up_data.gd" id="3_2y6gm"]
+[ext_resource type="Script" path="res://src/sim/fighter_data.gd" id="4_8ro0u"]
+[ext_resource type="Resource" path="res://data/attacks/fritz_crate_drop.tres" id="5_sl2q8"]
+[ext_resource type="Resource" path="res://data/sprites/fritz_shelf_sprite.tres" id="6_dmayl"]
 
 [resource]
-script = ExtResource("4_2y6gm")
+script = ExtResource("4_8ro0u")
 display_name = "Fritz Gabelmann"
 max_hp = 300
 walk_speed_x = 2.6
@@ -16,8 +17,9 @@ body_width = 40
 body_height = 80
 body_depth = 10
 color = Color(0.8509804, 0.54901963, 0.16862746, 1)
-combo_start = ExtResource("1_kcu4k")
-special = ExtResource("5_8ro0u")
+sprite = ExtResource("6_dmayl")
+combo_start = ExtResource("1_ppa7x")
+special = ExtResource("5_sl2q8")
 hover_height = 60
 heavy = true
 look = &"shelf"
