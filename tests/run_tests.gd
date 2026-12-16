@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_feedback_settings_saved", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2637,6 +2637,46 @@ func test_feedback_settings_saved() -> void:
 	p.save(path)
 	var q := Progress.load_from(path)
 	_check(q.screen_shake == 0 and not q.damage_numbers, "Wackeln und Schadenszahlen werden gespeichert")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- Tastenbelegung ----------------------------------------------------------------
+
+func test_key_rebinding_swaps() -> void:
+	var r := InputRouter.new()
+	_check(r.bind_key(&"attack", KEY_U), "Angriff auf U")
+	_check(r.keys[&"attack"] == [KEY_U], "alte Taste J ersetzt")
+	r.bind_key(&"attack", KEY_K)
+	_check(r.keys[&"attack"][0] == KEY_K and KEY_U in r.keys[&"jump"] and KEY_SPACE in r.keys[&"jump"],
+			"K war Sprung: Sprung bekommt U, Leertaste bleibt")
+	r.bind_key(&"jump", KEY_SPACE)
+	_check(r.keys[&"jump"] == [KEY_SPACE], "Zweitbelegung wird Haupttaste ohne Doppel")
+	_check(not r.bind_key(&"attack", KEY_ESCAPE) and not r.bind_key(&"attack", KEY_F5), "Esc und F-Tasten gesperrt")
+	_check(r.bind_pad(&"attack", JOY_BUTTON_A) and r.pad[&"attack"] == JOY_BUTTON_A and r.pad[&"jump"] == JOY_BUTTON_X,
+			"Controller: Angriff auf A, Sprung bekommt X")
+	_check(not r.bind_pad(&"attack", JOY_BUTTON_START), "Start bleibt Pause")
+	_check(not r.bind_pad(&"left", JOY_BUTTON_A), "Richtungen am Controller fest")
+	_check(InputRouter.DEFAULT_KEYS[&"attack"] == [KEY_J], "Standard bleibt unverändert")
+
+
+func test_bindings_saved_and_applied() -> void:
+	var r := InputRouter.new()
+	r.bind_key(&"dodge", KEY_SHIFT)
+	r.bind_pad(&"taunt", JOY_BUTTON_LEFT_SHOULDER)
+	var p := Progress.new()
+	p.store_bindings(r)
+	var path := "user://test_bindings.cfg"
+	p.save(path)
+	var q := Progress.load_from(path)
+	var r2 := InputRouter.new()
+	q.apply_bindings(r2)
+	_check(r2.keys[&"dodge"] == [KEY_SHIFT] and r2.pad[&"taunt"] == JOY_BUTTON_LEFT_SHOULDER, "Belegung gespeichert und geladen")
+	_check(r2.keys[&"attack"] == [KEY_J], "Rest bleibt Standard")
+	var fresh := Progress.new()
+	var r3 := InputRouter.new()
+	r3.bind_key(&"attack", KEY_U)
+	fresh.apply_bindings(r3)
+	_check(r3.keys[&"attack"] == [KEY_J], "ohne Speicherstand: Standard")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 

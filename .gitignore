@@ -1,7 +1,7 @@
 # Godot
 .godot/
 *.translation
-export_presets.cfg
+# export_presets.cfg ist eingecheckt (keine Zugangsdaten darin, CI braucht es)
 /build/
 /android/
 

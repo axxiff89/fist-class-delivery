@@ -15,10 +15,13 @@ einem freien Gerät mit Angriff oder Sprung bei, wählt mit links/rechts ein
 Kostüm und meldet sich mit Angriff bereit (Ausweichen = zurück/gehen). Sind
 alle bereit, geht es los. Mitten im Level kann man jederzeit dazukommen.
 
-**Esc** bzw. **Start** pausiert (Weiter, Neu starten, Zum Titel). Im **Laden**
+**Esc** bzw. **Start** pausiert (Weiter, Optionen, Neu starten, Zum Titel);
+das Pausemenü zeigt, wer pausiert hat. Wird ein Controller abgezogen oder
+verliert das Fenster den Fokus, pausiert das Spiel von selbst. Im **Laden**
 gibt es Kostüme und den Modifikator für Trinkgeld, in den **Optionen** Sprache
 (Deutsch/Englisch), Vollbild, Lautstärken, Bildschirmwackeln (normal, schwach,
-aus) und Schadenszahlen. Ohne gespeicherte Wahl richtet sich die
+aus), Schadenszahlen und die **Tastenbelegung** (Tastatur und
+Controller-Knöpfe, bei Doppelbelegung wird getauscht). Ohne gespeicherte Wahl richtet sich die
 Sprache nach dem System (sonst Englisch).
 
 | Aktion       | Tastatur              | Controller (Xbox-Namen) |
@@ -179,6 +182,22 @@ Gegner unterscheiden sich nur über Daten (`FighterData`: `front_guard`,
 
 Debug-Tasten: **F1** Hitboxen/Hurtboxen und Tiefenbänder, **F2** Pause,
 **F3** ein Frame weiter, **F5** Neustart, **F6** Boss sofort holen.
+
+## Spielbarer Build
+
+Nach jedem Merge auf `main` baut `.github/workflows/build.yml` Windows- und
+Linux-Versionen (ein Programm, Daten eingebettet) und legt sie im Release
+**spieltest** ab: Repo-Seite → Releases → „Spieltest-Build“. Die ZIPs
+enthalten `LIESMICH.txt` mit Steuerung. Lokal geht es mit installierten
+Export-Vorlagen (Godot 4.8) so:
+
+```sh
+godot --headless --path . --export-release "Windows" build/windows/FistClassDelivery.exe
+godot --headless --path . --export-release "Linux" build/linux/FistClassDelivery.x86_64
+```
+
+`tests/` und `tools/` landen nicht im Build. macOS fehlt noch (braucht
+Signierung/Notarisierung, kommt mit der Steam-Vorbereitung).
 
 ## Pixel-Art
 

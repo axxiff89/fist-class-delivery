@@ -18,6 +18,8 @@ var results: Array[Dictionary] = []
 var _results_tips := 0
 ## Lieferaufträge zu Levelbeginn groß zeigen, Restdauer in Frames.
 var _orders_t := 0
+## Im Pausemenü: Auftragstafel ausblenden (läuft danach weiter).
+var hide_orders := false
 const ORDERS_INTRO_FRAMES := 420
 
 const RANKS := [[35, "S"], [20, "A"], [10, "B"], [5, "C"], [2, "D"]]
@@ -129,7 +131,7 @@ func _draw() -> void:
 			var done := world.orders_done[i]
 			draw_string(font, Vector2(8, 300 + i * 12), "%s %s" % ["[x]" if done else "[ ]", tr(world.level.orders[i].text)],
 					HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("7cc46a") if done else Color(1, 1, 1, 0.75))
-	if _orders_t > 0 and world.level != null and not world.level.orders.is_empty():
+	if _orders_t > 0 and not hide_orders and world.level != null and not world.level.orders.is_empty():
 		_orders_t -= 1
 		var a := minf(1.0, _orders_t / 30.0)
 		var n := world.level.orders.size()

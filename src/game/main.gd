@@ -45,6 +45,11 @@ var _shake_offset := Vector2.ZERO
 var _kick := Vector2.ZERO
 ## Kurzes Standbild beim K.o. (nur Darstellung, die Simulation wartet mit).
 var _freeze := 0
+## Tastenbelegung: Aktion, für die gerade eine Taste erwartet wird.
+var _binding: StringName = &""
+## Optionen aus dem Pausemenü geöffnet (Zurück führt dann in die Pause).
+var _options_from_pause := false
+var _pause_reason := ""
 ## Letzter Zustand jeder Figur, um Aufprall und Landung zu erkennen.
 var _prev_state: Dictionary = {}
 
@@ -63,8 +68,11 @@ func _ready() -> void:
 	add_child(audio)
 	audio.set_volumes(progress.music_volume, progress.sfx_volume)
 	effects.show_numbers = progress.damage_numbers
+	progress.apply_bindings(router)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	menus = Menus.new()
 	menus.progress = progress
+	menus.router = router
 	menus.heroes = HEROES
 	add_child(menus)
 	menus.action.connect(_on_menu)
@@ -109,6 +117,7 @@ func _physics_process(_delta: float) -> void:
 	hud.visible = screen in [Screen.PLAYING, Screen.PAUSED, Screen.RESULTS, Screen.GAME_OVER]
 	audio.play_music(_music_track())
 	audio.duck(screen == Screen.PAUSED)
+	hud.hide_orders = screen != Screen.PLAYING
 	match screen:
 		Screen.LOBBY:
 			if menus.lobby_tick(router):
@@ -325,11 +334,12 @@ func _music_track() -> StringName:
 	return &"menu"
 
 
-func _pause(on: bool) -> void:
+func _pause(on: bool, reason: String = "") -> void:
 	if on and screen == Screen.PLAYING:
 		audio.play(&"pause")
 		screen = Screen.PAUSED
-		menus.show_pause()
+		_pause_reason = reason
+		menus.show_pause(reason)
 	elif not on and screen == Screen.PAUSED:
 		screen = Screen.PLAYING
 		menus.hide_all()
@@ -348,7 +358,29 @@ func _on_menu(act: String) -> void:
 			menus.show_shop()
 		"options":
 			screen = Screen.OPTIONS
+			_options_from_pause = false
 			menus.show_options()
+		"pause_options":
+			screen = Screen.OPTIONS
+			_options_from_pause = true
+			menus.show_options()
+		"options_back":
+			_options_back()
+		"controls":
+			menus.show_controls()
+		"controls_back":
+			_binding = &""
+			menus.show_options("controls")
+		"bind":
+			_binding = StringName(parts[1])
+			menus.show_controls(act, _binding)
+		"reset_bindings":
+			router.keys = InputRouter.default_keys()
+			router.pad = InputRouter.default_pad()
+			progress.key_bindings = {}
+			progress.pad_bindings = {}
+			progress.save()
+			menus.show_controls("reset_bindings")
 		"quit":
 			get_tree().quit()
 		"back", "to_title":
@@ -420,6 +452,9 @@ func _apply_fullscreen() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _binding != &"":
+		_capture_binding(event)
+		return
 	var start: bool = event is InputEventJoypadButton and event.pressed \
 			and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START
 	var esc: bool = event is InputEventKey and event.pressed and not event.echo \
@@ -428,7 +463,9 @@ func _input(event: InputEvent) -> void:
 	match screen:
 		Screen.PLAYING:
 			if start or esc:
-				_pause(true)
+				var device := event.device if start else InputRouter.KEYBOARD
+				var slot := router.slot_device.find(device)
+				_pause(true, tr("P%d hat pausiert") % (slot + 1) if slot >= 0 else "")
 				get_viewport().set_input_as_handled()
 		Screen.PAUSED:
 			if start or esc or cancel:
@@ -438,10 +475,62 @@ func _input(event: InputEvent) -> void:
 			if esc:
 				_go_title()
 				get_viewport().set_input_as_handled()
-		Screen.SHOP, Screen.OPTIONS:
+		Screen.SHOP:
 			if esc or cancel:
 				_go_title()
 				get_viewport().set_input_as_handled()
+		Screen.OPTIONS:
+			if esc or cancel:
+				_options_back()
+				get_viewport().set_input_as_handled()
+
+
+func _options_back() -> void:
+	if _options_from_pause:
+		_options_from_pause = false
+		screen = Screen.PAUSED
+		menus.show_pause(_pause_reason, "pause_options")
+	else:
+		_go_title()
+
+
+## Wartet in der Tastenbelegung auf die neue Taste oder den neuen Knopf.
+func _capture_binding(event: InputEvent) -> void:
+	var done := false
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code := (event as InputEventKey).physical_keycode
+		if code == KEY_ESCAPE:
+			done = true
+		elif router.bind_key(_binding, code):
+			done = true
+	elif event is InputEventJoypadButton and event.pressed:
+		var button := (event as InputEventJoypadButton).button_index
+		if button == JOY_BUTTON_START or button == JOY_BUTTON_BACK:
+			done = true
+		elif not InputRouter.is_direction(_binding) and router.bind_pad(_binding, button):
+			done = true
+	get_viewport().set_input_as_handled()
+	if done:
+		var focus := "bind:%s" % _binding
+		_binding = &""
+		progress.store_bindings(router)
+		progress.save()
+		audio.play(&"select")
+		menus.call_deferred("show_controls", focus)
+
+
+## Controller im Spiel abgezogen: sofort pausieren.
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if not connected and screen == Screen.PLAYING:
+		var slot := router.slot_device.find(device)
+		if slot >= 0:
+			_pause(true, tr("Controller von P%d getrennt") % (slot + 1))
+
+
+func _notification(what: int) -> void:
+	# Fenster verliert den Fokus (Alt+Tab): lieber anhalten.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == Screen.PLAYING:
+		_pause(true, tr("Spiel im Hintergrund"))
 
 
 func _process(_delta: float) -> void:
