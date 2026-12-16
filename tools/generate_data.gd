@@ -191,9 +191,14 @@ func _init() -> void:
 
 	_make_heroes(grab_strike, throw, team_throw)
 
+	var items := _make_items()
+
 	var packer := FighterData.new()
 	packer.display_name = "Packer"
 	packer.max_hp = 40
+	# Manchmal fällt ein Eilpaket aus dem Arm
+	packer.drop_item = items.parcel
+	packer.drop_percent = 20
 	packer.walk_speed_x = 1.4
 	packer.walk_speed_y = 0.8
 	packer.jump_velocity = 6.0
@@ -338,6 +343,7 @@ func _init() -> void:
 		_wave([packer, packer, drone], false, 60),
 		_wave([packer, drone, packer, packer], false, 60),
 	])
+	dock.items.assign([items.walker])
 	hall.conveyor_speed = -0.8
 	hall.conveyor_y0 = 262
 	hall.conveyor_y1 = 304
@@ -345,6 +351,7 @@ func _init() -> void:
 		_wave([packer, bot, packer], false, 40),
 		_wave([bot, packer, seller, packer], false, 60),
 	])
+	hall.items.assign([items.parcel, items.pudding])
 	sorting.arms = 2
 	sorting.arm_interval = 220
 	sorting.arm_attack = arm_grab
@@ -353,7 +360,9 @@ func _init() -> void:
 		_wave([bot, packer, drone], true, 50),
 		_wave([packer, seller, packer, packer], true, 50),
 	])
+	lift.items.assign([items.pudding])
 	var yard := _section("Verladehof", &"yard", 960, [])
+	yard.items.assign([items.walker, items.pudding])
 	var boss_wave := WaveData.new()
 	boss_wave.boss = true
 	boss_wave.delay = 30
@@ -368,6 +377,68 @@ func _init() -> void:
 
 	print("Daten erzeugt.")
 	quit()
+
+
+# --- Gegenstände ------------------------------------------------------------------
+
+func _make_items() -> Dictionary:
+	# Rollator: Rammen, dann Überkopf-Schlag; geworfen rollt er weit.
+	var walker_slam := _attack(&"item_walker_slam", 30, 99, [_hb(8, 12, 14, 0, 44, 50, 12)],
+		{"damage": 14, "hitstop": 10, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 4.0,
+		"knockdown": true, "screen_shake": 5, "guard_break": true})
+	var walker_ram := _attack(&"item_walker_ram", 22, 12, [_hb(5, 9, 18, 10, 36, 40, 12)],
+		{"damage": 9, "hitstop": 7, "hitstun": 22, "knockback_x": 2.5, "move_x": 2.0, "move_frames": 8,
+		"screen_shake": 2, "next": walker_slam, "guard_break": true})
+	var walker_hit := _attack(&"item_walker_thrown_hit", 1, 99, [],
+		{"damage": 16, "hitstop": 8, "hitstun": 30, "knockback_x": 3.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 4})
+	var walker_throw := _attack(&"item_walker_throw", 24, 99, [],
+		{"projectile_frame": 8, "projectile_impact": walker_hit, "projectile_reflectable": false,
+		"projectile_vx": 4.5, "projectile_vh": 1.0, "projectile_gravity": 0.12, "projectile_size": 20,
+		"projectile_offset_x": 16, "projectile_offset_h": 24})
+	for a in [walker_slam, walker_ram, walker_hit, walker_throw]:
+		_save(a, "res://data/attacks/%s.tres" % a.id)
+	var walker := ItemData.new()
+	walker.id = &"walker"
+	walker.display_name = "Rollator"
+	walker.attack = walker_ram
+	walker.throw_attack = walker_throw
+	walker.uses = 6
+	walker.width = 22
+	walker.height = 20
+	_save(walker, "res://data/items/walker.tres")
+
+	# Eilpaket: kurzer Schlag, vor allem zum Werfen
+	var parcel_bonk := _attack(&"item_parcel_bonk", 18, 10, [_hb(4, 7, 16, 30, 28, 22, 10)],
+		{"damage": 7, "hitstop": 6, "hitstun": 18, "knockback_x": 1.5})
+	var parcel_hit := _attack(&"item_parcel_thrown_hit", 1, 99, [],
+		{"damage": 12, "hitstop": 7, "hitstun": 26, "knockback_x": 2.0, "knockback_h": 3.0,
+		"knockdown": true, "screen_shake": 3})
+	var parcel_throw := _attack(&"item_parcel_throw", 20, 99, [],
+		{"projectile_frame": 7, "projectile_impact": parcel_hit, "projectile_reflectable": false,
+		"projectile_vx": 4.0, "projectile_vh": 2.5, "projectile_gravity": 0.2, "projectile_size": 12,
+		"projectile_offset_x": 12, "projectile_offset_h": 40})
+	for a in [parcel_bonk, parcel_hit, parcel_throw]:
+		_save(a, "res://data/attacks/%s.tres" % a.id)
+	var parcel := ItemData.new()
+	parcel.id = &"parcel"
+	parcel.display_name = "Eilpaket"
+	parcel.attack = parcel_bonk
+	parcel.throw_attack = parcel_throw
+	parcel.uses = 3
+	parcel.width = 14
+	parcel.height = 12
+	_save(parcel, "res://data/items/parcel.tres")
+
+	# Pudding: das, worum es geht. Heilt sofort.
+	var pudding := ItemData.new()
+	pudding.id = &"pudding"
+	pudding.display_name = "Pudding"
+	pudding.heal = 40
+	pudding.width = 12
+	pudding.height = 10
+	_save(pudding, "res://data/items/pudding.tres")
+	return {"walker": walker, "parcel": parcel, "pudding": pudding}
 
 
 func _hb(f0: int, f1: int, ox: int, oh: int, w: int, hgt: int, d: int) -> HitboxData:

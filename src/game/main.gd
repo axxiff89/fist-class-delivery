@@ -36,6 +36,7 @@ var audio: GameAudio
 var slot_costume: Array[StringName] = [&"?", &"?", &"?", &"?"]
 var views: Dictionary = {}  # Fighter.id -> FighterView
 var projectile_views: Dictionary = {}  # Projectile.id -> ProjectileView
+var item_views: Dictionary = {}  # Item.id -> ItemView
 var debug_draw := false
 var paused := false
 var step_once := false
@@ -98,6 +99,9 @@ func _reset() -> void:
 	for v in projectile_views.values():
 		v.queue_free()
 	projectile_views.clear()
+	for v in item_views.values():
+		v.queue_free()
+	item_views.clear()
 	effects.clear()
 	_freeze = 0
 	_kick = Vector2.ZERO
@@ -222,6 +226,20 @@ func _physics_process(_delta: float) -> void:
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP + 20), 3)
 		elif e.type == "drop_in":
 			effects.add_label(Vector2(e.x / World.FP, World.FLOOR_MIN_Y / World.FP - 120), "!", Color("e04848"), 20)
+		elif e.type == "item_pickup":
+			var names := {&"walker": "ROLLATOR!", &"parcel": "EILPAKET!"}
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10), tr(names.get(e.item, "!")), Color("4fb3d9"), 10)
+		elif e.type == "item_eat":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10), tr("PUDDING! +%d") % e.heal, Color("7cc46a"), 12)
+		elif e.type == "item_break":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("KAPUTT!"), Color("c9c2b8"), 10)
+			effects.add_impact(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 1, 6, false, false, Color("c8ccd8"), e.y / World.FP)
+		elif e.type == "team_hit":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 14), tr("DOPPELPACK!"), Color("4fb3d9"), 14)
+			effects.add_number(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), e.damage, Color("4fb3d9"), -e.target)
+			_add_shake(6)
+		elif e.type == "juggle":
+			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 18), tr("JONGLAGE x%d") % e.count, Color("ffd23f"), 10)
 		elif e.type == "team_throw":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 8), tr("TEAMWURF!"), Color("4fb3d9"))
 	_watch_impacts()
@@ -578,6 +596,21 @@ func _sync_views() -> void:
 		if not live.has(id):
 			projectile_views[id].queue_free()
 			projectile_views.erase(id)
+	var items_live := {}
+	for it in world.items:
+		items_live[it.id] = true
+		var iv: ItemView = item_views.get(it.id)
+		if iv == null:
+			iv = ItemView.new()
+			iv.item = it
+			iv.world = world
+			actors.add_child(iv)
+			item_views[it.id] = iv
+		iv.sync()
+	for id in item_views.keys():
+		if not items_live.has(id):
+			item_views[id].queue_free()
+			item_views.erase(id)
 	hud.debug_draw = debug_draw
 	hud.paused = paused
 

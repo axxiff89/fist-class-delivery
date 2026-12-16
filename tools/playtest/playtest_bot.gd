@@ -87,6 +87,10 @@ func _decide(w: World, p: Fighter) -> int:
 	# Super, wenn die Leiste voll ist und genug los ist
 	if p.data.super_attack != null and p.super_meter >= Fighter.SUPER_MAX and (near_count >= 3 or e.data.heavy):
 		return InputBits.SPECIAL | InputBits.JUMP
+	# Getragenen Gegenstand auf einen Gegner in der Reihe werfen
+	if p.held_item != null and p.held_item.data.throw_attack != null and absi(e.y - p.y) <= 6 * World.FP \
+			and absi(e.x - p.x) > 40 * World.FP and absi(e.x - p.x) < 160 * World.FP and rng.range_i(0, 99) < 30:
+		return InputBits.SPECIAL | _face(p, e)
 	# Spezial gegen Gruppen
 	if p.data.special != null and p.energy >= p.data.special.energy_cost and near_count >= 2 and rng.range_i(0, 99) < 50:
 		var up := InputBits.UP if p.data.special_up != null and rng.range_i(0, 1) == 0 else 0

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_dreod"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_7nud2"]
+
+[resource]
+script = ExtResource("2_7nud2")
+id = &"item_parcel_thrown_hit"
+total_frames = 1
+damage = 12
+hitstun = 26
+hitstop = 7
+knockback_x = 2.0
+knockback_h = 3.0
+knockdown = true
+screen_shake = 3
+cancel_start = 99

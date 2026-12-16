@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/item_walker_ram.tres" id="1_qfibx"]
+[ext_resource type="Script" path="res://src/sim/item_data.gd" id="2_4dd73"]
+[ext_resource type="Resource" path="res://data/attacks/item_walker_throw.tres" id="3_ghfq4"]
+
+[resource]
+script = ExtResource("2_4dd73")
+id = &"walker"
+display_name = "Rollator"
+attack = ExtResource("1_qfibx")
+throw_attack = ExtResource("3_ghfq4")
+uses = 6
+width = 22
+height = 20

@@ -63,6 +63,19 @@ const SOLO_DAMAGE_PERCENT := 80
 const SOLO_MAX_WAVE := 3
 
 const TIP_PER_KO := 2
+## Gegenstände: so nah (x/Tiefe) muss man stehen, um aufzuheben.
+const ITEM_PICK_X := 18 * FP
+const ITEM_PICK_Y := 8 * FP
+const ITEM_PICKUP_FRAMES := 8
+const ITEM_GRAVITY := 64
+## Doppelpack: zwei Helden treffen dasselbe Ziel kurz nacheinander.
+const TEAM_HIT_WINDOW := 20
+const TEAM_HIT_COOLDOWN := 30
+const TEAM_HIT_METER := 6
+## Ab so vielen Treffern in der Luft gibt es eine Jonglage-Meldung.
+const JUGGLE_SHOW := 3
+## Nur bei diesen Zählern eine Meldung, sonst stapeln sich die Texte.
+const JUGGLE_MILESTONES := [3, 5, 8, 12, 20]
 const TIP_BOSS := 50
 
 var tick_count: int = 0
@@ -72,6 +85,7 @@ var fighters: Array[Fighter] = []
 var players: Array[Fighter] = [null, null, null, null]
 var brains: Array[EnemyBrain] = []
 var projectiles: Array[Projectile] = []
+var items: Array[Item] = []
 ## Linker Bildrand in Subpixeln.
 var camera_x: int = 0
 ## Restdauer der Zeitlupe (Ticks).
@@ -222,6 +236,7 @@ func tick(inputs: Array) -> void:
 			f.sync_carried()
 		_resolve_coop()
 		_separate_enemies()
+		_step_items()
 		_step_projectiles()
 		_resolve_hits()
 		_resolve_thrown()
@@ -450,6 +465,7 @@ func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
 		st.style += mini(a.combo_hits, PlayerStats.STYLE_CAP)
 		st.max_combo = maxi(st.max_combo, a.combo_hits)
 		t.last_hit_by = a.slot
+		_check_team_hit(a, t, atk)
 		if t.hp == 0:
 			credit_ko(t)
 		_check_orders()
@@ -462,6 +478,141 @@ func register_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
 		"damage": t.last_damage, "dir": 1 if t.x >= a.x else -1, "ko": t.hp == 0,
 		"heavy": atk.knockdown or atk.knockback_h > 0.0, "team": t.team,
 	})
+
+
+## Doppelpack: Trifft ein zweiter Held dasselbe Ziel kurz nach dem ersten,
+## gibt es Zusatzschaden und Super-Leiste für beide.
+func _check_team_hit(a: Fighter, t: Fighter, atk: AttackData) -> void:
+	var prev := t.last_hitter_id
+	var recent := tick_count - t.last_hit_tick <= TEAM_HIT_WINDOW
+	t.last_hitter_id = a.id
+	t.last_hit_tick = tick_count
+	if prev == 0 or prev == a.id or not recent or t.hp == 0:
+		_check_juggle(a, t)
+		return
+	if tick_count - t.team_hit_tick < TEAM_HIT_COOLDOWN:
+		_check_juggle(a, t)
+		return
+	var partner := fighter_by_id(prev)
+	if partner == null or partner.team != 0:
+		_check_juggle(a, t)
+		return
+	t.team_hit_tick = tick_count
+	var bonus := maxi(2, atk.damage / 2)
+	var before := t.hp
+	t.hp = maxi(0, t.hp - bonus)
+	t.damage_taken += before - t.hp
+	a.add_meter(TEAM_HIT_METER)
+	partner.add_meter(TEAM_HIT_METER)
+	if a.slot >= 0 and stats[a.slot] != null:
+		stats[a.slot].team_hits += 1
+	events.append({"type": "team_hit", "x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP,
+		"target": t.id, "a": a.id, "b": partner.id, "damage": before - t.hp})
+	_check_juggle(a, t)
+
+
+func _check_juggle(a: Fighter, t: Fighter) -> void:
+	if t.juggle >= JUGGLE_SHOW and t.state == Fighter.State.LAUNCHED:
+		if a.slot >= 0 and stats[a.slot] != null:
+			stats[a.slot].max_juggle = maxi(stats[a.slot].max_juggle, t.juggle)
+		if not t.juggle in JUGGLE_MILESTONES:
+			return
+		events.append({"type": "juggle", "x": t.x, "y": t.y, "h": t.h + t.data.body_height * FP,
+			"count": t.juggle, "target": t.id})
+
+
+# --- Gegenstände -------------------------------------------------------------------
+
+func spawn_item(d: ItemData, px: int, py: int, ph: int = 0) -> Item:
+	var it := Item.new(_next_id, d, px, py, ph)
+	_next_id += 1
+	items.append(it)
+	return it
+
+
+## Freier Gegenstand, auf dem die Figur steht (oder null).
+func find_item(f: Fighter) -> Item:
+	var best: Item = null
+	var best_d := 1 << 30
+	for it in items:
+		if not it.is_free():
+			continue
+		var dx := absi(it.x - f.x)
+		var dy := absi(it.y - f.y)
+		if dx <= ITEM_PICK_X and dy <= ITEM_PICK_Y and dx + dy < best_d:
+			best = it
+			best_d = dx + dy
+	return best
+
+
+func pick_up(f: Fighter, it: Item) -> void:
+	f.vx = 0
+	f.vy = 0
+	f._set_state(Fighter.State.LAND)
+	f.state_timer = ITEM_PICKUP_FRAMES
+	if it.data.heal > 0:
+		f.hp = mini(f.max_hp, f.hp + it.data.heal)
+		it.alive = false
+		events.append({"type": "item_eat", "x": f.x, "y": f.y, "h": f.data.body_height * FP,
+			"fighter": f.id, "item": it.data.id, "heal": it.data.heal})
+		return
+	it.holder_id = f.id
+	f.held_item = it
+	events.append({"type": "item_pickup", "x": f.x, "y": f.y, "h": f.data.body_height * FP,
+		"fighter": f.id, "item": it.data.id})
+
+
+## Geworfen: der Gegenstand fliegt jetzt als Geschoss.
+func consume_item(f: Fighter) -> void:
+	if f.held_item != null:
+		f.held_item.alive = false
+		f.held_item = null
+
+
+## Abgenutzt: zerbricht in der Hand.
+func break_item(f: Fighter) -> void:
+	if f.held_item == null:
+		return
+	events.append({"type": "item_break", "x": f.x, "y": f.y, "h": f.h + f.data.body_height * FP / 2,
+		"fighter": f.id, "item": f.held_item.data.id})
+	consume_item(f)
+
+
+func _step_items() -> void:
+	for it in items:
+		if not it.alive:
+			continue
+		it.age += 1
+		if it.holder_id != 0:
+			var f := fighter_by_id(it.holder_id)
+			if f == null or f.state in [Fighter.State.HITSTUN, Fighter.State.LAUNCHED, Fighter.State.KNOCKDOWN,
+					Fighter.State.GRABBED, Fighter.State.DEAD, Fighter.State.DOWNED, Fighter.State.CARRIED]:
+				_drop_item(it, f)
+				continue
+			it.x = f.x
+			it.y = f.y
+			it.h = f.h
+			continue
+		if it.h > 0 or it.vh > 0:
+			it.h += it.vh
+			it.vh -= ITEM_GRAVITY
+			if it.h <= 0:
+				it.h = 0
+				it.vh = 0
+	for i in range(items.size() - 1, -1, -1):
+		if not items[i].alive:
+			items.remove_at(i)
+
+
+func _drop_item(it: Item, f: Fighter) -> void:
+	it.holder_id = 0
+	if f != null:
+		f.held_item = null
+		it.x = f.x
+		it.y = f.y
+		it.h = f.h
+		events.append({"type": "item_drop", "x": f.x, "y": f.y, "h": 0, "fighter": f.id, "item": it.data.id})
+	it.vh = fp(1.5)
 
 
 ## Geworfene Figuren treffen beim Fliegen ihre eigenen Teamkollegen.
@@ -752,6 +903,12 @@ func _enter_section(i: int) -> void:
 	level_phase = LevelPhase.ADVANCE
 	arms.clear()
 	var s := current_section()
+	# Gegenstände in der Arena verteilen (vorne, mittig, hinten abwechselnd)
+	var ax := arena_x()
+	for k in s.items.size():
+		var ix := ax + VIEW_W * (k + 1) / (s.items.size() + 1)
+		var iy := FLOOR_MIN_Y + (FLOOR_MAX_Y - FLOOR_MIN_Y) * (1 + (k % 3)) / 4
+		spawn_item(s.items[k], ix, iy)
 	events.append({"type": "section_enter", "index": i, "title": s.title,
 		"x": camera_x + VIEW_W / 2, "y": FLOOR_MIN_Y, "h": 0})
 
@@ -892,6 +1049,8 @@ func credit_ko(t: Fighter) -> void:
 	var st := stats[t.last_hit_by]
 	st.kos += 1
 	st.tips += TIP_BOSS if t == boss else TIP_PER_KO
+	if t.data.drop_item != null and t.data.drop_percent > 0 and rng.range_i(0, 99) < t.data.drop_percent:
+		spawn_item(t.data.drop_item, t.x, t.y, maxi(t.h, 20 * FP)).vh = fp(2.0)
 	events.append({"type": "ko", "x": t.x, "y": t.y, "h": t.data.body_height * FP, "slot": t.last_hit_by, "fighter": t.id})
 
 
@@ -971,6 +1130,8 @@ func checksum() -> int:
 		f.checksum_into(acc)
 	for p in projectiles:
 		p.checksum_into(acc)
+	for it in items:
+		it.checksum_into(acc)
 	for b in brains:
 		b.checksum_into(acc)
 	for t in tokens.holders:

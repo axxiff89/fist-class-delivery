@@ -101,6 +101,9 @@ extends Resource
 ## Schaden durch Wurfgeschosse und Maschinen (Pakete, Kisten, Sortierarm)
 ## in Prozent. Bruno hat ein dickes Fell.
 @export_range(10, 100) var hazard_damage_percent: int = 100
+## Lässt beim K.o. mit dieser Wahrscheinlichkeit (Prozent) etwas fallen.
+@export var drop_item: ItemData
+@export_range(0, 100) var drop_percent: int = 0
 ## Aussehen für die Platzhalter-Grafik (z. B. &"forklift", &"shelf").
 @export var look: StringName = &""
 ## Blockt Treffer von vorne (Schild), solange er steht oder läuft.

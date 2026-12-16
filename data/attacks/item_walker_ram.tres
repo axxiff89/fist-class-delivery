@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_fuv83"]
+[ext_resource type="Resource" path="res://data/attacks/item_walker_slam.tres" id="2_wl8m0"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="3_jukdw"]
+
+[sub_resource type="Resource" id="Resource_f603c"]
+script = ExtResource("1_fuv83")
+frame_start = 5
+frame_end = 9
+offset_x = 18
+offset_h = 10
+width = 36
+height = 40
+depth = 12
+
+[resource]
+script = ExtResource("3_jukdw")
+id = &"item_walker_ram"
+total_frames = 22
+hitboxes = Array[ExtResource("1_fuv83")]([SubResource("Resource_f603c")])
+guard_break = true
+damage = 9
+hitstun = 22
+hitstop = 7
+knockback_x = 2.5
+screen_shake = 2
+move_x = 2.0
+move_frames = 8
+cancel_start = 12
+next = ExtResource("2_wl8m0")
