@@ -70,6 +70,7 @@ gravity = 0.42
 body_height = 88
 color = Color(0.18431373, 0.6156863, 0.56078434, 1)
 sprite = ExtResource("9_dm6pc")
+voice = &"dex"
 combo_start = ExtResource("2_qjntr")
 air_attack = ExtResource("1_3e1gc")
 special = ExtResource("8_1mmt7")

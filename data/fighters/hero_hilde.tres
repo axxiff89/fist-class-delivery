@@ -73,6 +73,7 @@ body_width = 24
 body_height = 80
 color = Color(0.8156863, 0.49803922, 0.627451, 1)
 sprite = ExtResource("10_ttiaa")
+voice = &"hilde"
 combo_start = ExtResource("2_4hr0p")
 air_attack = ExtResource("1_m8xir")
 special = ExtResource("9_lkoep")

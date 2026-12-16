@@ -27,6 +27,8 @@ extends Resource
 @export var costume_color: Color = Color(0, 0, 0, 0)
 ## Pixel-Art-Sprite-Sheet (leer = Platzhalter aus Rechtecken).
 @export var sprite: SpriteSheetData
+## Stimme für Sprechblasen (GameAudio.SPEAKERS, leer = stumm).
+@export var voice: StringName = &""
 
 @export_group("Angriffe")
 @export var combo_start: AttackData

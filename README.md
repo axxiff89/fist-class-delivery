@@ -253,7 +253,8 @@ godot --headless --path . --script res://tools/generate_data.gd
 ## Sound
 
 Alles Platzhalter im Chiptune-Stil, berechnet aus Wellenformen (keine fremden
-Samples): 27 Effekte und drei Musikschleifen (Menü, Level, Boss).
+Samples): 29 Effekte, drei Musikschleifen (Menü, Level, Boss) und
+Brabbel-Stimmen für Hilde, Bruno, Dex, Fritz und Schwester Gerda.
 
 ```sh
 python3 tools/sounds/make_sounds.py      # braucht numpy
@@ -265,7 +266,21 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   Parade, K.o., Trinkgeld, Boss ...) und Zustandswechsel der Figuren (Sprung,
   Schlag, Landung, Ausweichen) werden zu Sounds. Die Simulation bleibt
   unberührt. Musik wechselt je nach Bildschirm und Boss.
-- Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
+- **Abmischung:** Der Generator normiert jeden Effekt auf eine Ziel-Lautheit
+  (`LOUDNESS` in `make_sounds.py`): Treffer und K.o. vorne, Schwung, Sprung,
+  Landung und Menü-Klicks leise. Im Spiel: Busse `Music`, `SFX` und `Voice`;
+  die Musik weicht lauten Effekten aus (Kompressor mit Sidechain auf `SFX`),
+  auf `Master` sitzt ein Limiter. Höchstens zwei gleiche Effekte gleichzeitig,
+  bei vollen Stimmen verdrängen wichtige Effekte (K.o., Super) unwichtige.
+  Musikwechsel werden übergeblendet.
+- **Stimmen:** Drei Silben je Figur (`voice_<wer>_0..2`, Formant-Synthese),
+  `GameAudio.say()` reiht sie in wechselnder Tonhöhe aneinander, Fragen und
+  Ausrufe gehen am Ende hoch. Zwischenszenen und Sprechblasen sprechen so.
+- **Heldensprüche:** `Story.HERO_LINES` je Held und Anlass (Levelstart, K.o.,
+  Super, wenig Leben, wiederbelebt, Pudding, Rollator, Teamtreffer, Leben
+  verloren, Boss, Sieg). Abstand mindestens 200 Ticks, je Held 540; häufige
+  Anlässe nur ab und zu. Abschaltbar in den Optionen.
+- Lautstärken für Musik, Effekte und Stimmen in den Optionen (gespeichert).
 
 ## Laden und Hausverbesserungen
 

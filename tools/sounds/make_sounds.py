@@ -100,14 +100,46 @@ def norm(x, peak=0.8):
     return x * (peak / m) if m > 0 else x
 
 
-def save(name, x, peak=0.8):
-    x = norm(x, peak) if peak else x
+def loudness_db(x, window=0.1):
+    """Lautheit: Effektivwert des lautesten 100-ms-Fensters in dB."""
+    n = max(1, int(window * RATE))
+    best = 0.0
+    for i in range(0, max(1, len(x) - n + 1), max(1, n // 2)):
+        best = max(best, float(np.sqrt(np.mean(x[i:i + n] ** 2))))
+    return 20 * np.log10(best + 1e-9)
+
+
+def save(name, x, loud=None, peak=0.8):
+    """Speichert als 16-Bit-WAV. loud: Ziel-Lautheit in dB (Abmischung),
+    sonst wird auf peak normiert. Spitzen über 0.95 werden weich begrenzt."""
+    if loud is not None:
+        x = x * 10 ** ((loud - loudness_db(x)) / 20)
+        if np.max(np.abs(x)) > 0.95:
+            x = 0.95 * np.tanh(x / 0.95)
+    elif peak:
+        x = norm(x, peak)
     data = (np.clip(x, -1, 1) * 32767).astype("<i2")
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(data.tobytes())
+
+
+# Abmischung: Ziel-Lautheit je Effekt in dB. Treffer und K.o. stehen vorne,
+# häufige Bewegungsgeräusche (Schwung, Sprung, Landung) leise im Hintergrund,
+# Menü-Klicks dezent. Alles, was hier fehlt, bekommt DEFAULT_LOUD.
+DEFAULT_LOUD = -13.0
+LOUDNESS = {
+    "hit_heavy": -8.5, "hit_light": -10.5, "ko": -10.0, "thud": -11.0, "parry": -10.0,
+    "super": -9.0, "block": -13.0, "fanfare": -10.0, "boss_horn": -10.0, "game_over": -11.0,
+    "whoosh": -18.0, "whoosh_big": -15.5, "jump": -19.0, "land": -18.0, "dash": -17.0,
+    "throw": -15.0, "servo": -16.0, "buff": -14.5, "clap": -13.0, "coin": -14.0, "go": -12.5,
+    "shipped": -12.5, "life_lost": -12.0, "revive": -12.5, "reflect": -13.0,
+    "blip": -19.0, "select": -16.0, "back": -17.0, "pause": -16.0,
+}
+VOICE_LOUD = -15.0
+MUSIC_LOUD = -14.5
 
 
 def note_hz(n):
@@ -176,6 +208,56 @@ def sfx():
                            for i, (n, d) in enumerate(sad)])
     s["pause"] = seq(shape(tone("tri", 660, 0.05), curve=0.5), shape(tone("tri", 990, 0.08), curve=1.5)) * 0.7
     return s
+
+
+# --- Stimmen -------------------------------------------------------------------
+# Kein echtes Sprechen, sondern Brabbel-Silben wie in alten Konsolenspielen:
+# Obertöne einer Grundfrequenz, gewichtet mit zwei Formanten (Vokal). Jede
+# Figur bekommt drei Silben, die das Spiel in wechselnder Tonhöhe aneinander-
+# reiht, solange eine Sprechblase erscheint.
+
+VOWELS = {"a": (800, 1200), "e": (500, 1900), "i": (320, 2300), "o": (500, 900), "u": (330, 800)}
+
+# Figur: Grundton (Hz), Vokale, Vibrato (Hz, Tiefe), Knurren, Dauer (s)
+SPEAKERS = {
+    "hilde": dict(f0=330, vowels="eao", vib=(6.5, 0.05), growl=0.0, dur=0.085),
+    "bruno": dict(f0=105, vowels="uoa", vib=(3.0, 0.02), growl=0.55, dur=0.12),
+    "dex": dict(f0=185, vowels="aei", vib=(0.0, 0.0), growl=0.1, dur=0.065),
+    "fritz": dict(f0=135, vowels="aoe", vib=(0.0, 0.0), growl=0.35, dur=0.09),
+    "gerda": dict(f0=262, vowels="eia", vib=(4.0, 0.015), growl=0.0, dur=0.08),
+}
+
+
+def formant_gain(freq, vowel):
+    f1, f2 = VOWELS[vowel]
+    return (np.exp(-((freq - f1) / 130.0) ** 2) + 0.7 * np.exp(-((freq - f2) / 180.0) ** 2)
+            + 0.04 / (1 + freq / 300.0))
+
+
+def syllable(f0, vowel, dur, vib=(0.0, 0.0), growl=0.0, fall=0.12):
+    t = t_of(dur)
+    freq = f0 * (1 + fall * (0.5 - t / dur) * 0.5)
+    if vib[0] > 0:
+        freq = freq * (1 + vib[1] * np.sin(2 * np.pi * vib[0] * t))
+    phase = np.cumsum(freq) / RATE
+    out = np.zeros(len(t))
+    for k in range(1, 40):
+        if k * f0 > 4200:
+            break
+        out += formant_gain(k * f0, vowel) * np.sin(2 * np.pi * k * phase)
+    if growl > 0:
+        out *= 1 + growl * np.sin(2 * np.pi * 31 * t)
+        out += growl * 0.15 * lowpass(noise(dur), 0.7)
+    return shape(out, attack=0.012, curve=1.4)
+
+
+def voices():
+    v = {}
+    for who, p in SPEAKERS.items():
+        for i, vowel in enumerate(p["vowels"]):
+            v["voice_%s_%d" % (who, i)] = syllable(p["f0"] * (1.0 + 0.06 * (i - 1)), vowel, p["dur"],
+                                                   p["vib"], p["growl"])
+    return v
 
 
 # --- Musik ---------------------------------------------------------------------
@@ -279,10 +361,13 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     s = sfx()
     for name, x in s.items():
-        save(name, x)
+        save(name, x, loud=LOUDNESS.get(name, DEFAULT_LOUD))
+    v = voices()
+    for name, x in v.items():
+        save(name, x, loud=VOICE_LOUD)
     for name, x in music().items():
-        save("music_" + name, x, peak=0.7)
-    print("Effekte:", len(s), "Musik: 3")
+        save("music_" + name, x, loud=MUSIC_LOUD)
+    print("Effekte:", len(s), "Stimmen:", len(v), "Musik: 3")
     print(", ".join(sorted(s)))
 
 
