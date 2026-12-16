@@ -7,7 +7,8 @@ extends RefCounted
 
 const DEFAULT_PATH := "user://progress.cfg"
 ## Benötigte Erfahrung für Stufe 1, 2, 3, 4.
-const LEVEL_XP: Array[int] = [0, 100, 250, 450]
+## Ein Solo-Durchgang bringt etwa 450-600; Stufe 4 nach rund fünf Läufen.
+const LEVEL_XP: Array[int] = [0, 400, 1200, 2600]
 ## Erfahrung je erledigtem Lieferauftrag (für jeden Spieler).
 const ORDER_XP := 40
 const MODIFIERS := {

@@ -16,6 +16,8 @@ const ALIGN_Y := 3
 const APPROACH_TIMEOUT := 240
 ## Ab dieser Entfernung (px) bewirbt er sich um ein Token.
 const ENGAGE_RANGE := 170
+## Angriffs- und Warteplätze liegen mindestens so weit im Bild (px).
+const EDGE_PX := 28
 
 var fighter: Fighter
 var mode: Mode = Mode.WAIT
@@ -81,7 +83,8 @@ func think(world: World) -> int:
 					reroll_timer = world.rng.range_i(60, 120)
 					wait_dx = world.rng.range_i(85, 130)
 					wait_dy = world.rng.range_i(-30, 30)
-				bits = _move_to(target.x + side * wait_dx * World.FP, target.y + wait_dy * World.FP, 10)
+				bits = _move_to(_on_screen(world, target.x + side * wait_dx * World.FP),
+						target.y + wait_dy * World.FP, 10)
 		Mode.APPROACH:
 			timer -= 1
 			if timer <= 0:
@@ -89,7 +92,7 @@ func think(world: World) -> int:
 				mode = Mode.WAIT
 				cooldown = 40
 			else:
-				var gx := target.x + side * strike_range * World.FP
+				var gx := _strike_x(world, target, side, strike_range)
 				if absi(f.x - gx) <= ALIGN_X * World.FP and absi(f.y - target.y) <= ALIGN_Y * World.FP \
 						and facing_dir == -side:
 					if f.is_actionable() and not (f.prev_input & InputBits.ATTACK):
@@ -137,6 +140,23 @@ func _think_support(world: World, target: Fighter) -> int:
 		reroll_timer = world.rng.range_i(90, 150)
 		wait_dy = world.rng.range_i(-40, 40)
 	return _move_to(target.x + side * f.data.ai_keep_distance * World.FP, target.y + wait_dy * World.FP, 10)
+
+
+## Angriffsplatz neben dem Ziel, immer im Bild. Liegt er draußen, rückt der
+## Gegner etwas näher heran; wird es dafür zu eng, geht er auf die andere Seite.
+func _strike_x(world: World, target: Fighter, side: int, range_px: int) -> int:
+	var gx := target.x + side * range_px * World.FP
+	var clamped := _on_screen(world, gx)
+	if clamped == gx or absi(clamped - target.x) >= range_px * World.FP * 2 / 3:
+		return clamped
+	var other := _on_screen(world, target.x - side * range_px * World.FP)
+	if absi(other - target.x) > absi(clamped - target.x):
+		return other
+	return clamped
+
+
+func _on_screen(world: World, x: int) -> int:
+	return clampi(x, world.camera_x + EDGE_PX * World.FP, world.camera_x + World.VIEW_W - EDGE_PX * World.FP)
 
 
 ## Langsame Gegner (z. B. der Bot mit Schild) drehen sich verzögert um.

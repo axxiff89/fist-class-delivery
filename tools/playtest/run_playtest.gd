@@ -61,7 +61,7 @@ func run(sc: Dictionary, seed_value: int) -> Dictionary:
 	var r := {"name": sc.name, "seed": seed_value, "result": "zeit", "ticks": 0, "sections": [],
 		"lives_lost": 0, "downs": 0, "game_overs": 0, "boss_ticks": 0, "boss_phase_ticks": [],
 		"player_hits": 0, "enemy_hits": 0, "damage_taken": 0, "kos": 0, "max_combo": 0, "parries": 0,
-		"orders": 0, "tips": 0, "supers": 0, "hits_by": {}}
+		"orders": 0, "tips": 0, "supers": 0, "xp": 0, "hits_by": {}}
 	var section_start := 0
 	var boss_start := -1
 	var phase_start := -1
@@ -115,7 +115,7 @@ func run(sc: Dictionary, seed_value: int) -> Dictionary:
 				if b is BossBrain:
 					missed = b.crates_missed
 			print("  t=%ds Boss hp %d/%d state %s x%d y%d h%d Kisten %d Pause %d | P hp %d lives %d state %s x%d y%d" % [
-				w.tick_count / 60, w.boss.hp, w.boss.data.max_hp, Fighter.State.keys()[w.boss.state],
+				w.tick_count / 60, w.boss.hp, w.boss.max_hp, Fighter.State.keys()[w.boss.state],
 				(w.boss.x - w.camera_x) / World.FP, w.boss.y / World.FP, w.boss.h / World.FP, missed, w.boss.grounded_timer,
 				pl.hp, pl.lives, Fighter.State.keys()[pl.state], (pl.x - w.camera_x) / World.FP, pl.y / World.FP])
 		if w.game_over:
@@ -145,6 +145,8 @@ func run(sc: Dictionary, seed_value: int) -> Dictionary:
 		r.max_combo = maxi(r.max_combo, st.max_combo)
 		r.parries += st.parries
 		r.tips += st.tips
+		# Erfahrung je Spieler (Durchschnitt), wie Progress.award sie verbucht
+		r.xp += (st.xp() + r.orders * Progress.ORDER_XP) / sc.heroes.size()
 		r.damage_taken += w.players[slot].damage_taken
 	return r
 
@@ -153,7 +155,7 @@ func _line(r: Dictionary) -> String:
 	var secs := []
 	for s in r.sections:
 		secs.append("%ds" % (s.ticks / 60))
-	return "%-22s s%d  %-10s %4ds  Abschn. [%s]  Boss %ds %s  Leben-%d  Liegen %d  GameOver %d  K.o. %d  Combo %d  Paraden %d  Aufträge %d  Trinkgeld %d  Schaden %d  Treffer %d/%d" % [
+	return "%-22s s%d  %-10s %4ds  Abschn. [%s]  Boss %ds %s  Leben-%d  Liegen %d  GameOver %d  K.o. %d  Combo %d  Paraden %d  Aufträge %d  Trinkgeld %d  XP %d  Schaden %d  Treffer %d/%d" % [
 		r.name, r.seed, r.result, r.ticks / 60, ", ".join(secs), r.boss_ticks / 60,
 		str(r.boss_phase_ticks.map(func(t): return t / 60)), r.lives_lost, r.downs, r.game_overs, r.kos,
-		r.max_combo, r.parries, r.orders, r.tips, r.damage_taken, r.player_hits, r.enemy_hits]
+		r.max_combo, r.parries, r.orders, r.tips, r.xp, r.damage_taken, r.player_hits, r.enemy_hits]

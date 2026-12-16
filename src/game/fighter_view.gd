@@ -227,10 +227,10 @@ func _draw_labels(ci: CanvasItem, body: Rect2) -> void:
 		ci.draw_rect(mark.grow(1), OUTLINE)
 		ci.draw_rect(mark, Color("ffd23f"))
 
-	if f.team != 0 and f.hp < d.max_hp and f.is_alive():
+	if f.team != 0 and f.hp < f.max_hp and f.is_alive():
 		var bar := Rect2(-14, -lift - bh - 8, 28, 3)
 		ci.draw_rect(bar.grow(1), OUTLINE)
-		ci.draw_rect(Rect2(bar.position, Vector2(28 * f.hp / d.max_hp, 3)), Color("e04848"))
+		ci.draw_rect(Rect2(bar.position, Vector2(28 * f.hp / f.max_hp, 3)), Color("e04848"))
 
 	if f.slot >= 0:
 		ci.draw_string(font, Vector2(-8, -lift - bh - 6), "P%d" % (f.slot + 1),

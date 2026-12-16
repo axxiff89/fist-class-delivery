@@ -134,6 +134,12 @@ var revive_target: Fighter
 var lives: int = 0
 ## Flieger bleiben so viele Ticks am Boden (Fritz' Kaffeepause).
 var grounded_timer: int = 0
+## Lebensenergie in Prozent der FighterData (Koop-Skalierung der Gegner).
+var hp_percent: int = 100
+## Volle Lebensenergie inklusive Skalierung.
+var max_hp: int = 0
+## Eingehender Schaden in Prozent (Solo-Hilfe für Spieler).
+var damage_taken_percent: int = 100
 
 var combo_hits: int = 0
 var combo_timer: int = 0
@@ -154,14 +160,22 @@ func _init(p_id: int, p_team: int, p_data: FighterData, p_x: int, p_y: int) -> v
 	x = p_x
 	y = p_y
 	set_data(p_data)
-	hp = data.max_hp
+	hp = max_hp
 	energy = data.max_energy
 
 
 ## Tauscht die Werte der Figur aus (z. B. beim Phasenwechsel des Bosses).
 ## Lebensenergie bleibt erhalten.
+## Lebensenergie auf percent % der Grundwerte setzen und auffüllen.
+func scale_hp(percent: int) -> void:
+	hp_percent = percent
+	max_hp = data.max_hp * hp_percent / 100
+	hp = max_hp
+
+
 func set_data(p_data: FighterData) -> void:
 	data = p_data
+	max_hp = data.max_hp * hp_percent / 100
 	_walk_x = World.fp(data.walk_speed_x)
 	_walk_y = World.fp(data.walk_speed_y)
 	_air_x = World.fp(data.air_speed_x)
@@ -743,8 +757,8 @@ func _release_grab() -> void:
 ## Beide klatschen ab und teilen sich ihre Lebensenergie.
 func high_five_with(other: Fighter) -> void:
 	var total := hp + other.hp
-	hp = mini(data.max_hp, total / 2)
-	other.hp = mini(other.data.max_hp, total - total / 2)
+	hp = mini(max_hp, total / 2)
+	other.hp = mini(other.max_hp, total - total / 2)
 	for f in [self, other]:
 		f.vx = 0
 		f.vy = 0
@@ -874,7 +888,7 @@ func _step_revive(world: World) -> void:
 		return
 	state_timer -= 1
 	if state_timer <= 0:
-		t.hp = t.data.max_hp / 2
+		t.hp = t.max_hp / 2
 		t._set_state(State.GETUP)
 		t.state_timer = t.data.getup_frames
 		revive_target = null
@@ -884,7 +898,7 @@ func _step_revive(world: World) -> void:
 
 ## Steht mit voller Energie wieder auf (verbrauchtes Leben, Weitermachen).
 func respawn_from_downed() -> void:
-	hp = data.max_hp
+	hp = max_hp
 	vx = 0
 	_set_state(State.GETUP)
 	state_timer = data.getup_frames
@@ -990,6 +1004,8 @@ func take_hit(attacker: Fighter, a: AttackData, dir: int = 0) -> void:
 		damage = damage * BUFF_DAMAGE_PERCENT / 100
 	if data.damage_percent < 100 and damage > 0:
 		damage = maxi(1, damage * data.damage_percent / 100)
+	if damage_taken_percent < 100 and damage > 0:
+		damage = maxi(1, damage * damage_taken_percent / 100)
 	if fragile and damage > 0:
 		damage = damage * 3 if data.heavy else hp
 	var before := hp
@@ -1045,4 +1061,5 @@ func checksum_into(acc: PackedInt64Array) -> void:
 		combo_hits, energy, invuln_timer, grab_strikes, grab_cooldown,
 		grab_target.id if grab_target else 0, 1 if thrown_attack else 0,
 		super_meter, buffer_super, buffer_taunt, buff_timer, thrown_target_team, 1 if thrown_safe else 0,
-		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives, grounded_timer]))
+		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives, grounded_timer,
+		max_hp, damage_taken_percent]))

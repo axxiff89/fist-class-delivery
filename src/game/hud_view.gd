@@ -64,7 +64,7 @@ func _draw() -> void:
 		if p.super_meter < Fighter.SUPER_MAX and name_w + dev_w + 8 < 142:
 			draw_string(font, Vector2(x + 146 - dev_w, 15), dev, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.6))
 		draw_rect(Rect2(x + 4, 20, 142, 8), Color("1d1626"))
-		draw_rect(Rect2(x + 5, 21, 140 * p.hp / p.data.max_hp, 6), Color("5fd068"))
+		draw_rect(Rect2(x + 5, 21, 140 * p.hp / p.max_hp, 6), Color("5fd068"))
 		# Energie für Spezialangriffe, Markierung = Kosten eines Spezials
 		draw_rect(Rect2(x + 4, 29, 142, 5), Color("1d1626"))
 		draw_rect(Rect2(x + 5, 30, 140 * p.energy / p.data.max_energy, 3), Color("4f9fe0"))
@@ -99,7 +99,7 @@ func _draw() -> void:
 		draw_rect(Rect2(120, 318, 400, 22), Color(0, 0, 0, 0.55))
 		draw_string(font, Vector2(126, 329), tr("FRITZ GABELMANN, LAGERLEITER"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("ffd23f"))
 		draw_rect(Rect2(124, 331, 392, 6), Color("1d1626"))
-		draw_rect(Rect2(125, 332, 390 * boss.hp / boss.data.max_hp, 4), Color("e04848"))
+		draw_rect(Rect2(125, 332, 390 * boss.hp / boss.max_hp, 4), Color("e04848"))
 		for mark in [1, 2]:
 			draw_rect(Rect2(125 + 390 * mark / 3, 330, 1, 8), Color.WHITE)
 	if world.boss_defeated:

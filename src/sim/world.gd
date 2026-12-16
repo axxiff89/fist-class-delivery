@@ -54,6 +54,14 @@ const RESPAWN_INVULN := 90
 ## Ergebnis von on_player_down.
 enum Down { GET_UP, WAIT, OUT }
 
+## Koop-Skalierung: Gegner bekommen je weiterem Spieler so viel Prozent
+## Lebensenergie dazu, der Boss etwas mehr.
+const ENEMY_HP_PER_PLAYER := 40
+const BOSS_HP_PER_PLAYER := 60
+## Solo-Hilfe: weniger Schaden und höchstens so viele Gegner je Welle.
+const SOLO_DAMAGE_PERCENT := 80
+const SOLO_MAX_WAVE := 3
+
 const TIP_PER_KO := 2
 const TIP_BOSS := 50
 
@@ -136,13 +144,28 @@ func add_player(slot: int, data: FighterData) -> Fighter:
 	_section_damage[slot] = f.damage_taken
 	fighters.append(f)
 	tokens.set_player_count(player_count())
+	_update_solo_help()
 	return f
+
+
+## Allein bekommt der Spieler weniger Schaden.
+func _update_solo_help() -> void:
+	var solo := player_count() == 1
+	for p in players:
+		if p != null:
+			p.damage_taken_percent = SOLO_DAMAGE_PERCENT if solo else 100
+
+
+## Lebensenergie-Prozent für neue Gegner bei der aktuellen Spielerzahl.
+func enemy_hp_percent(per_player: int) -> int:
+	return 100 + per_player * maxi(player_count() - 1, 0)
 
 
 func spawn_enemy(data: FighterData, px: int, py: int) -> Fighter:
 	var f := Fighter.new(_next_id, 1, data, px, py)
 	_next_id += 1
 	f.fragile = modifier_fragile
+	f.scale_hp(enemy_hp_percent(ENEMY_HP_PER_PLAYER))
 	f.facing = -1 if px > camera_x + VIEW_W / 2 else 1
 	fighters.append(f)
 	brains.append(EnemyBrain.new(f))
@@ -266,6 +289,7 @@ func spawn_boss(px: int, py: int) -> Fighter:
 	var f := Fighter.new(_next_id, 1, boss_phases[0], px, py)
 	_next_id += 1
 	f.fragile = modifier_fragile
+	f.scale_hp(enemy_hp_percent(BOSS_HP_PER_PLAYER))
 	f.facing = -1
 	fighters.append(f)
 	var brain := BossBrain.new(f)
@@ -779,6 +803,8 @@ func spawn_wave(wv: WaveData) -> void:
 		spawn_boss(camera_x + VIEW_W - 100 * FP, FLOOR_MIN_Y + 50 * FP)
 		return
 	var n := wv.enemies.size()
+	if player_count() == 1:
+		n = mini(n, SOLO_MAX_WAVE)
 	for i in n:
 		var ey := rng.range_i(FLOOR_MIN_Y / FP, FLOOR_MAX_Y / FP) * FP
 		var ex: int
