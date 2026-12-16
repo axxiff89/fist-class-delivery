@@ -28,9 +28,15 @@ var progress := Progress.load_from()
 ## Basis-Held je Slot (für Fortschritt), null = frei.
 var heroes: Array = [null, null, null, null]
 var _results_shown := false
-enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS, GAME_OVER }
+enum Screen { TITLE, LOBBY, SHOP, OPTIONS, PLAYING, PAUSED, RESULTS, GAME_OVER, CUTSCENE }
 var screen: Screen = Screen.TITLE
 var menus: Menus
+var cutscene: CutsceneView
+## Was nach der Zwischenszene passiert.
+var _after_cutscene: Callable
+## Fritz' Sprüche: nicht öfter als alle paar Sekunden.
+var _bark_tick := -1000
+var _fritz_low_said := false
 var audio: GameAudio
 ## Kostüm je Slot aus der Heldenauswahl (&"?" = das im Laden gewählte).
 var slot_costume: Array[StringName] = [&"?", &"?", &"?", &"?"]
@@ -71,6 +77,10 @@ func _ready() -> void:
 	effects.show_numbers = progress.damage_numbers
 	progress.apply_bindings(router)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	cutscene = CutsceneView.new()
+	cutscene.portraits = {&"hilde": HEROES[0], &"bruno": HEROES[1], &"dex": HEROES[2], &"fritz": FRITZ[2]}
+	cutscene.finished.connect(_on_cutscene_finished)
+	add_child(cutscene)
 	menus = Menus.new()
 	menus.progress = progress
 	menus.router = router
@@ -106,6 +116,8 @@ func _reset() -> void:
 	_freeze = 0
 	_kick = Vector2.ZERO
 	_prev_state.clear()
+	_bark_tick = -1000
+	_fritz_low_said = false
 	# Bereits beigetretene Geräte behalten ihre Slots.
 	for slot in World.MAX_PLAYERS:
 		if router.slot_device[slot] != InputRouter.NONE:
@@ -128,7 +140,7 @@ func _physics_process(_delta: float) -> void:
 				_start_game()
 			_sync_views()
 			return
-		Screen.TITLE, Screen.SHOP, Screen.OPTIONS, Screen.PAUSED, Screen.GAME_OVER:
+		Screen.TITLE, Screen.SHOP, Screen.OPTIONS, Screen.PAUSED, Screen.GAME_OVER, Screen.CUTSCENE:
 			_sync_views()
 			return
 		Screen.PLAYING:
@@ -150,6 +162,7 @@ func _physics_process(_delta: float) -> void:
 	for e in world.events:
 		if e.type == "hit":
 			_on_hit(e)
+			_fritz_bark_on_hit(e)
 		elif e.type == "parry":
 			effects.add_parry(Vector2(e.x / World.FP, (e.y - e.h) / World.FP))
 			_add_shake(6)
@@ -176,14 +189,18 @@ func _physics_process(_delta: float) -> void:
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 10),
 					tr(pitches[world.tick_count % pitches.size()]), Color("ffd23f"), 12)
 		elif e.type == "boss_intro":
+			_fritz_bark(&"intro", true)
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 120), tr("FRITZ GABELMANN, LAGERLEITER"), Color("ffd23f"), 16)
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 140), tr("Gabeln blocken – von hinten angreifen!"), Color("ff9b3d"), 10)
 		elif e.type == "coffee_break":
+			_fritz_bark(&"coffee", true)
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("KAFFEEPAUSE!"), Color("7cc46a"), 14)
 		elif e.type == "rage":
+			_fritz_bark(&"rage", true)
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("WUTANFALL!"), Color("e04848"), 14)
 			_add_shake(6)
 		elif e.type == "boss_phase":
+			_fritz_bark(&"phase%d" % e.phase, true)
 			var names := {2: "AB INS HOCHREGAL!", 3: "DER STAPLER IST HIN!"}
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 50), tr(names.get(e.phase, "")), Color("e04848"), 14)
 			effects.add_hit(Vector2(e.x / World.FP, (e.y - e.h) / World.FP), 10)
@@ -191,6 +208,7 @@ func _physics_process(_delta: float) -> void:
 		elif e.type == "reinforce":
 			effects.add_label(Vector2(e.x / World.FP, (e.y - e.h) / World.FP - 20), tr("VERSTÄRKUNG ZU MIR!"), Color("e04848"), 10)
 		elif e.type == "boss_defeated":
+			_fritz_bark(&"defeat", true)
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 150), tr("PUDDING GERETTET!"), Color("ffd23f"), 24)
 			_add_shake(16)
 		elif e.type == "burst":
@@ -207,7 +225,7 @@ func _physics_process(_delta: float) -> void:
 					tr("NOCH %d LEBEN") % e.lives if e.lives != 1 else tr("LETZTES LEBEN!"), Color("e06fa8"), 12)
 		elif e.type == "level_complete":
 			hud.show_banner(tr("VERTEILZENTRUM GESCHAFFT!"))
-			_finish_level()
+			_play_cutscene(Story.OUTRO, _finish_level)
 		elif e.type == "order_done":
 			hud.show_banner(tr("LIEFERAUFTRAG: %s") % tr(e.text))
 			effects.add_label(Vector2(world.camera_x / World.FP + 320, 200),
@@ -264,6 +282,34 @@ func _on_hit(e: Dictionary) -> void:
 	_add_shake(e.shake * 3 + (4 if ko else 0), Vector2(dir, 0))
 	if ko and e.get("team", 1) != 0:
 		_freeze = 8 if world.boss != null and e.target == world.boss.id else 4
+
+
+## Fritz sagt etwas (Sprechblase über ihm). force: auch kurz nach dem letzten.
+func _fritz_bark(occasion: StringName, force: bool = false) -> void:
+	var b := world.boss
+	if b == null:
+		return
+	if not force and world.tick_count - _bark_tick < 300:
+		return
+	var text := Story.fritz_line(occasion, world.tick_count / 7)
+	if text == "":
+		return
+	_bark_tick = world.tick_count
+	effects.add_bubble(b, tr(text))
+
+
+func _fritz_bark_on_hit(e: Dictionary) -> void:
+	var b := world.boss
+	if b == null:
+		return
+	if e.attacker == b.id and e.get("team", 1) == 0:
+		_fritz_bark(&"hit")
+	elif e.target == b.id:
+		if not _fritz_low_said and b.hp * 4 < b.max_hp and b.data == FRITZ[2]:
+			_fritz_low_said = true
+			_fritz_bark(&"low", true)
+		elif e.get("heavy", false):
+			_fritz_bark(&"hurt")
 
 
 func _add_shake(amount: int, dir: Vector2 = Vector2.ZERO) -> void:
@@ -334,8 +380,21 @@ func _start_game() -> void:
 		slot_costume[slot] = menus.lobby_costume(slot) if chosen else &"?"
 		heroes[slot] = menus.lobby_hero(slot) if chosen else null
 	_reset()
-	screen = Screen.PLAYING
 	menus.hide_all()
+	_play_cutscene(Story.INTRO, func() -> void: screen = Screen.PLAYING)
+
+
+func _play_cutscene(scene: Array, then: Callable) -> void:
+	screen = Screen.CUTSCENE
+	_after_cutscene = then
+	cutscene.play(scene)
+
+
+func _on_cutscene_finished() -> void:
+	if _after_cutscene.is_valid():
+		var then := _after_cutscene
+		_after_cutscene = Callable()
+		then.call()
 
 
 func _game_over() -> void:
@@ -492,6 +551,19 @@ func _input(event: InputEvent) -> void:
 		Screen.LOBBY:
 			if esc:
 				_go_title()
+				get_viewport().set_input_as_handled()
+		Screen.CUTSCENE:
+			var key := event as InputEventKey
+			var pad := event as InputEventJoypadButton
+			var next: bool = event.is_action_pressed("ui_accept") \
+					or (key != null and key.pressed and not key.echo and key.physical_keycode in router.keys[&"attack"]) \
+					or (pad != null and pad.pressed and pad.button_index in [JOY_BUTTON_A, JOY_BUTTON_X])
+			if start or esc or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_B):
+				cutscene.skip()
+				get_viewport().set_input_as_handled()
+			elif next:
+				audio.play(&"blip")
+				cutscene.advance()
 				get_viewport().set_input_as_handled()
 		Screen.SHOP:
 			if esc or cancel:

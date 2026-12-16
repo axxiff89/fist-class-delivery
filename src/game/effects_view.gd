@@ -18,6 +18,10 @@ var _numbers: Array[Dictionary] = []
 ## Tempolinien hinter schweren Treffern
 var _streaks: Array[Dictionary] = []
 var show_numbers: bool = true
+## Sprechblasen über Figuren: {fighter, text, t}
+var _bubbles: Array[Dictionary] = []
+const BUBBLE_LIFE := 170
+const BUBBLE_W := 170
 var _rng := RandomNumberGenerator.new()
 
 
@@ -79,7 +83,14 @@ func add_number(pos: Vector2, value: int, color: Color, target: int) -> void:
 	_numbers.append({"pos": pos, "value": value, "color": color, "target": target, "t": 0})
 
 
+## Sprechblase über einer Figur (ersetzt eine vorige derselben Figur).
+func add_bubble(f: Fighter, text: String) -> void:
+	_bubbles = _bubbles.filter(func(b): return b.fighter != f)
+	_bubbles.append({"fighter": f, "text": text, "t": 0})
+
+
 func clear() -> void:
+	_bubbles.clear()
 	_particles.clear()
 	_numbers.clear()
 	_streaks.clear()
@@ -148,6 +159,9 @@ func advance() -> void:
 	for n in _numbers:
 		n.t += 1
 	_numbers = _numbers.filter(func(n): return n.t < NUMBER_LIFE)
+	for b in _bubbles:
+		b.t += 1
+	_bubbles = _bubbles.filter(func(b): return b.t < BUBBLE_LIFE)
 	for st in _streaks:
 		st.t += 1
 	_streaks = _streaks.filter(func(st): return st.t < 8)
@@ -159,6 +173,8 @@ func advance() -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	for b in _bubbles:
+		_draw_bubble(font, b)
 	for st in _streaks:
 		# Tempolinien gegen die Schlagrichtung
 		var t: int = st.t
@@ -223,3 +239,29 @@ func _draw() -> void:
 		for k in range(-q, q + 1, 2):
 			draw_rect(Rect2(p.x + k, p.y + k, 2, 2), c)
 			draw_rect(Rect2(p.x + k, p.y - k, 2, 2), c)
+
+
+func _draw_bubble(font: Font, b: Dictionary) -> void:
+	var f: Fighter = b.fighter
+	var top := f.data.body_height + (24 if f.data.look == &"forklift" else 6)
+	var anchor := Vector2(f.x / World.FP, (f.y - f.h) / World.FP - top)
+	var size := 10
+	var text_size := font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_CENTER, BUBBLE_W, size)
+	var w := text_size.x + 12
+	var h := text_size.y + 8
+	# Im Bild halten
+	var cam_left := get_viewport().get_canvas_transform().affine_inverse().origin.x
+	var x0 := clampf(anchor.x - w / 2, cam_left + 4, cam_left + 636 - w)
+	var rect := Rect2(x0, anchor.y - h - 6, w, h)
+	rect.position.y = maxf(rect.position.y, 52)
+	var pop := minf(1.0, b.t / 5.0)
+	var alpha := clampf((BUBBLE_LIFE - b.t) / 20.0, 0.0, 1.0)
+	if pop < 1.0:
+		rect = rect.grow(-(1.0 - pop) * 6)
+	var tail := PackedVector2Array([Vector2(anchor.x - 4, rect.end.y - 1), Vector2(anchor.x + 4, rect.end.y - 1),
+			Vector2(anchor.x, minf(rect.end.y + 7, anchor.y + 6))])
+	draw_rect(rect.grow(1), Color(0.11, 0.09, 0.15, alpha))
+	draw_colored_polygon(tail, Color(0.11, 0.09, 0.15, alpha))
+	draw_rect(rect, Color(1, 1, 1, alpha))
+	draw_multiline_string(font, Vector2(rect.position.x + 6, rect.position.y + 4 + size), b.text,
+			HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 12, size, -1, Color(0.12, 0.08, 0.15, alpha))

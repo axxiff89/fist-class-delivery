@@ -267,6 +267,18 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   unberührt. Musik wechselt je nach Bildschirm und Boss.
 - Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
 
+## Story
+
+`src/game/story.gd` enthält alle Texte (Deutsch als Schlüssel, Englisch in
+`I18n`): die Zwischenszene vor dem Level im Gemeinschaftsraum von Haus
+Abendrot (Schwester Gerda verkündet: kein Pudding), die Abschluss-Szene nach
+Fritz (Verladehof, dann Pudding für alle und ein Ausblick) und Fritz' Sprüche
+im Bosskampf (Auftritt, Phasenwechsel, Kaffeepause, Wutanfall, wenn er trifft
+oder getroffen wird, kurz vor Schluss). `CutsceneView` zeigt Szenen mit
+Hintergrund, Porträt aus dem Sprite-Sheet und Schreibmaschinen-Text; Angriff
+blättert, Esc/Start überspringt. Neu starten zeigt die Intro-Szene nicht
+noch einmal.
+
 ## Gegenstände und Teamtreffer
 
 - **Gegenstände** (`ItemData`, `Item`, Daten in `data/items/`): Angriff hebt
