@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_eayqk"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_4bfq6"]
+
+[resource]
+script = ExtResource("2_4bfq6")
+id = &"item_walker_thrown_hit"
+total_frames = 1
+damage = 16
+hitstun = 30
+hitstop = 8
+knockback_x = 3.0
+knockback_h = 3.0
+knockdown = true
+screen_shake = 4
+cancel_start = 99

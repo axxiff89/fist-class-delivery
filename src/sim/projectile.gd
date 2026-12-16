@@ -31,6 +31,8 @@ var reflectable: bool = true
 var reflected: bool = false
 var alive: bool = true
 var age: int = 0
+## Geworfener Gegenstand (nur für die Darstellung), sonst null.
+var item: ItemData
 
 
 ## Trefferbox als [x0, x1, h0, h1] in Subpixeln.

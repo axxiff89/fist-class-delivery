@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Resource" path="res://data/attacks/item_parcel_bonk.tres" id="1_dhgdj"]
+[ext_resource type="Script" path="res://src/sim/item_data.gd" id="2_3buou"]
+[ext_resource type="Resource" path="res://data/attacks/item_parcel_throw.tres" id="3_rfjar"]
+
+[resource]
+script = ExtResource("2_3buou")
+id = &"parcel"
+display_name = "Eilpaket"
+attack = ExtResource("1_dhgdj")
+throw_attack = ExtResource("3_rfjar")
+uses = 3
+width = 14

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_l2gr6"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_gwohd"]
+
+[sub_resource type="Resource" id="Resource_31sh4"]
+script = ExtResource("1_l2gr6")
+frame_start = 8
+frame_end = 12
+offset_x = 14
+offset_h = 0
+width = 44
+height = 50
+depth = 12
+
+[resource]
+script = ExtResource("2_gwohd")
+id = &"item_walker_slam"
+total_frames = 30
+hitboxes = Array[ExtResource("1_l2gr6")]([SubResource("Resource_31sh4")])
+guard_break = true
+damage = 14
+hitstun = 30
+hitstop = 10
+knockback_x = 3.0
+knockback_h = 4.0
+knockdown = true
+screen_shake = 5
+cancel_start = 99

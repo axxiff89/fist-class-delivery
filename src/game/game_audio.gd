@@ -208,6 +208,16 @@ static func event_sound(e: Dictionary) -> StringName:
 			return &"game_over"
 		"continue":
 			return &"go"
+		"item_pickup":
+			return &"blip"
+		"item_eat":
+			return &"coin"
+		"item_break":
+			return &"thud"
+		"team_hit":
+			return &"clap"
+		"juggle":
+			return &"whoosh"
 	return &""
 
 

@@ -267,6 +267,20 @@ python3 tools/sounds/make_sounds.py      # braucht numpy
   unberührt. Musik wechselt je nach Bildschirm und Boss.
 - Busse `Music` und `SFX`, Lautstärken in den Optionen (gespeichert).
 
+## Gegenstände und Teamtreffer
+
+- **Gegenstände** (`ItemData`, `Item`, Daten in `data/items/`): Angriff hebt
+  auf, solange man darauf steht. Rollator (Rammen + Überkopf-Schlag, bricht
+  Fritz' Gabel-Block, hält 6 Schläge), Eilpaket (kurzer Schlag, hält 3) und
+  Pudding (heilt sofort 40). Spezial wirft den Gegenstand als Geschoss. Wer
+  getroffen wird, lässt ihn fallen. Abschnitte legen Gegenstände in die Arena
+  (`SectionData.items`), Packer lassen zu 20 % ein Eilpaket fallen.
+- **Doppelpack:** Trifft ein zweiter Held dasselbe Ziel innerhalb von 20 Ticks
+  nach dem ersten, gibt es halben Zusatzschaden und Super-Leiste für beide
+  (Abklingzeit 30 Ticks je Ziel, zählt als XP).
+- **Jonglage:** Meldung bei 3, 5, 8, 12 und 20 Treffern in der Luft; die
+  längste Jonglage steht in der Statistik.
+
 ## Treffer-Feedback
 
 Reine Darstellung in `EffectsView` und `main.gd`, die Simulation bleibt

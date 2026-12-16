@@ -37,6 +37,9 @@ func _draw() -> void:
 		if absf(at.x) < 2 and lift > 30:
 			for yy in range(-lift + 4, -4, 8):
 				draw_rect(Rect2(-1, yy, 2, 3), Color(1, 1, 1, 0.35 * near))
+	if p.item != null:
+		ItemView.draw_item(self, p.item.id, Vector2(0, -lift), 1 if p.vx >= 0 else -1)
+		return
 	var box := Rect2(-s / 2, -lift - s, s, s)
 	var c := Color("c8924a") if not p.reflected else Color("ffd23f")
 	draw_rect(box.grow(1), OUTLINE)

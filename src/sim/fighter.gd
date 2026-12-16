@@ -136,6 +136,12 @@ var lives: int = 0
 var grounded_timer: int = 0
 ## Schaden des letzten Treffers (nur für die Anzeige der Schadenszahlen).
 var last_damage: int = 0
+## Gegenstand in der Hand (nur Helden).
+var held_item: Item
+## Für Doppelpack-Treffer: wer zuletzt getroffen hat und wann (Tick).
+var last_hitter_id: int = 0
+var last_hit_tick: int = -1000
+var team_hit_tick: int = -1000
 ## Lebensenergie in Prozent der FighterData (Koop-Skalierung der Gegner).
 var hp_percent: int = 100
 ## Volle Lebensenergie inklusive Skalierung.
@@ -432,8 +438,27 @@ func _step_ground(world: World) -> void:
 		buffer_dodge = 0
 		_start_dodge(dx, dy)
 		return
+	if buffer_special > 0 and held_item != null and held_item.data.throw_attack != null:
+		buffer_special = 0
+		if dx != 0 and face_override == 0:
+			facing = dx
+		start_attack(held_item.data.throw_attack)
+		return
 	if buffer_special > 0 and _try_special(dx, dy):
 		return
+	if buffer_attack > 0 and held_item != null and held_item.data.attack != null:
+		buffer_attack = 0
+		if dx != 0 and face_override == 0:
+			facing = dx
+		held_item.uses -= 1
+		start_attack(held_item.data.attack)
+		return
+	if buffer_attack > 0 and team == 0 and held_item == null:
+		var item := world.find_item(self)
+		if item != null:
+			buffer_attack = 0
+			world.pick_up(self, item)
+			return
 	if buffer_attack > 0 and data.combo_start:
 		buffer_attack = 0
 		if dx != 0 and face_override == 0:
@@ -464,7 +489,10 @@ func _step_ground(world: World) -> void:
 func _step_attack(world: World) -> void:
 	attack_frame += 1
 	if attack_frame == attack.projectile_frame:
-		world.spawn_projectile(self, attack)
+		var p := world.spawn_projectile(self, attack)
+		if held_item != null and attack == held_item.data.throw_attack:
+			p.item = held_item.data
+			world.consume_item(self)
 	if attack_frame == attack.buff_frame:
 		world.apply_buff(self, attack)
 	if attack.rehit_interval > 0 and attack_frame % attack.rehit_interval == 0:
@@ -479,18 +507,23 @@ func _step_attack(world: World) -> void:
 			buffer_dodge = 0
 			_start_dodge(InputBits.dir_x(input), InputBits.dir_y(input))
 			return
-		if buffer_attack > 0:
+		if buffer_attack > 0 and not _item_worn_out():
 			var follow := _pick_next(attack)
 			if follow:
 				buffer_attack = 0
+				if held_item != null and _is_item_attack(attack):
+					held_item.uses -= 1
 				start_attack(follow)
 				return
 	if attack_frame >= attack.total_frames:
 		if attack.auto_next:
 			start_attack(attack.auto_next)
 			return
+		var worn := _item_worn_out()
 		attack = null
 		_set_state(State.IDLE)
+		if worn:
+			world.break_item(self)
 		return
 	var moving := attack_frame >= attack.move_start and attack_frame < attack.move_frames
 	vx = facing * World.fp(attack.move_x) if moving else 0
@@ -498,6 +531,24 @@ func _step_attack(world: World) -> void:
 	if moving and attack.move_zigzag != 0.0:
 		var leg := (attack_frame / maxi(attack.zigzag_period, 1)) % 2
 		vy = World.fp(attack.move_zigzag) * (1 if leg == 0 else -1)
+
+
+func _item_worn_out() -> bool:
+	return held_item != null and _is_item_attack(attack) and held_item.uses <= 0
+
+
+## Gehört der Angriff zur Kette des getragenen Gegenstands?
+func _is_item_attack(a: AttackData) -> bool:
+	if held_item == null or a == null:
+		return false
+	var cur := held_item.data.attack
+	for i in 6:
+		if cur == null:
+			return false
+		if cur == a:
+			return true
+		cur = cur.next
+	return false
 
 
 func _pick_next(current: AttackData) -> AttackData:
@@ -1069,4 +1120,4 @@ func checksum_into(acc: PackedInt64Array) -> void:
 		grab_target.id if grab_target else 0, 1 if thrown_attack else 0,
 		super_meter, buffer_super, buffer_taunt, buff_timer, thrown_target_team, 1 if thrown_safe else 0,
 		carry_target.id if carry_target else 0, revive_target.id if revive_target else 0, lives, grounded_timer,
-		max_hp, damage_taken_percent]))
+		max_hp, damage_taken_percent, held_item.id if held_item else 0, last_hitter_id, last_hit_tick, team_hit_tick]))

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://src/sim/hitbox_data.gd" id="1_1q3px"]
+[ext_resource type="Script" path="res://src/sim/attack_data.gd" id="2_62qih"]
+
+[sub_resource type="Resource" id="Resource_jljtu"]
+script = ExtResource("1_1q3px")
+frame_start = 4
+frame_end = 7
+offset_x = 16
+offset_h = 30
+height = 22
+depth = 10
+
+[resource]
+script = ExtResource("2_62qih")
+id = &"item_parcel_bonk"
+total_frames = 18
+hitboxes = Array[ExtResource("1_1q3px")]([SubResource("Resource_jljtu")])
+damage = 7
+hitstun = 18
+hitstop = 6
+knockback_x = 1.5
+cancel_start = 10

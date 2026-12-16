@@ -174,7 +174,7 @@ func _initialize() -> void:
 		"test_sounds_load",
 		"test_event_sounds",
 		"test_fighters_make_sounds",
-		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
+		"test_volume_settings", "test_feedback_settings_saved", "test_key_rebinding_swaps", "test_bruno_thick_fur", "test_item_pickup_swing_and_drop", "test_item_throw_and_break", "test_pudding_heals", "test_team_hit_and_juggle_events", "test_level_places_items", "test_bindings_saved_and_applied", "test_hit_event_carries_damage_and_ko", "test_damage_numbers_merge_and_toggle",
 		"test_solo_lives_and_game_over",
 		"test_revive_costs_no_life",
 		"test_player_without_lives_is_out",
@@ -2638,6 +2638,100 @@ func test_feedback_settings_saved() -> void:
 	var q := Progress.load_from(path)
 	_check(q.screen_shake == 0 and not q.damage_numbers, "Wackeln und Schadenszahlen werden gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+# --- Gegenstände und Teamtreffer -------------------------------------------------------
+
+func _item(id: String) -> ItemData:
+	return load("res://data/items/%s.tres" % id)
+
+
+func test_item_pickup_swing_and_drop() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	var it := w.spawn_item(_item("walker"), p.x + 6 * FP, p.y)
+	_press(w, InputBits.ATTACK)
+	_check(p.held_item == it and it.holder_id == p.id, "Angriff auf dem Rollator hebt ihn auf")
+	_check(p.state == Fighter.State.LAND, "kurzes Bücken")
+	_run(w, 12)
+	_press(w, InputBits.ATTACK)
+	_check(p.attack != null and p.attack.id == &"item_walker_ram", "nächster Angriff: Rollator-Rammbock")
+	_check(it.uses == it.data.uses - 1, "ein Schlag verbraucht")
+	_run(w, 40)
+	var d := _dummy(w, p.x + 40 * FP, p.y)
+	p.take_hit(d, d.data.combo_start, -1)
+	w.tick([0, 0, 0, 0])
+	_check(p.held_item == null and it.holder_id == 0 and it.alive, "getroffen: Rollator fällt zu Boden")
+
+
+func test_item_throw_and_break() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	w.spawn_item(_item("parcel"), p.x, p.y)
+	_press(w, InputBits.ATTACK)
+	_run(w, 12)
+	_press(w, InputBits.SPECIAL)
+	_run(w, 10)
+	_check(p.held_item == null and w.items.is_empty(), "Eilpaket geworfen")
+	_check(w.projectiles.size() == 1 and w.projectiles[0].item != null and w.projectiles[0].team == 0,
+			"fliegt als Geschoss des Helden")
+	var w2 := _hero_world(hilde)
+	var p2 := w2.players[0]
+	w2.spawn_item(_item("parcel"), p2.x, p2.y)
+	_press(w2, InputBits.ATTACK)
+	_run(w2, 12)
+	var broke := false
+	for i in 3:
+		_press(w2, InputBits.ATTACK)
+		for k in 30:
+			w2.tick([0, 0, 0, 0])
+			for e in w2.events:
+				if e.type == "item_break":
+					broke = true
+	_check(broke and p2.held_item == null, "nach 3 Schlägen ist das Paket hin")
+	_press(w2, InputBits.ATTACK)
+	_check(p2.attack != null and p2.attack == hilde.combo_start, "danach wieder normale Combo")
+
+
+func test_pudding_heals() -> void:
+	var w := _hero_world(hilde)
+	var p := w.players[0]
+	p.hp = 20
+	w.spawn_item(_item("pudding"), p.x, p.y)
+	_press(w, InputBits.ATTACK)
+	_check(p.hp == 60 and p.held_item == null and w.items.is_empty(), "Pudding gegessen: +40")
+
+
+func test_team_hit_and_juggle_events() -> void:
+	var w := World.new(3)
+	var a := w.add_player(0, hilde)
+	var b := w.add_player(1, dex)
+	var t := _dummy(w, a.x + 30 * FP, a.y)
+	var atk := hilde.combo_start
+	w.events.clear()
+	w.register_hit(a, t, atk)
+	var hp := t.hp
+	w.tick_count += 5
+	w.register_hit(b, t, atk)
+	var team := w.events.filter(func(e): return e.type == "team_hit")
+	_check(team.size() == 1 and t.hp < hp, "zweiter Held kurz danach: Doppelpack mit Zusatzschaden")
+	_check(w.stats[1].team_hits == 1, "zählt in der Statistik")
+	w.tick_count += 5
+	w.register_hit(a, t, atk)
+	_check(w.events.filter(func(e): return e.type == "team_hit").size() == 1, "nicht bei jedem Treffer (Abklingzeit)")
+	t.state = Fighter.State.LAUNCHED
+	t.juggle = 3
+	w.events.clear()
+	w.register_hit(a, t, atk)
+	_check(w.events.any(func(e): return e.type == "juggle" and e.count == 3), "Jonglage-Meldung ab 3")
+
+
+func test_level_places_items() -> void:
+	var w := World.new(1)
+	w.add_player(0, hilde)
+	w.load_level(level)
+	_check(w.items.size() == level.sections[0].items.size() and w.items.size() > 0, "Rollator in der Laderampe")
+	_check(packer.drop_item != null and packer.drop_percent > 0, "Packer lassen manchmal Pakete fallen")
 
 
 # --- Balance Bruno ------------------------------------------------------------------

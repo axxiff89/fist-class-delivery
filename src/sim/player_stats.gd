@@ -13,12 +13,16 @@ var style: int = 0
 var band_throws: int = 0
 var shipped: int = 0
 var tips: int = 0
+## Doppelpack-Treffer (zwei Helden kurz nacheinander am selben Ziel)
+var team_hits: int = 0
+## Längste Jonglage (Treffer in der Luft)
+var max_juggle: int = 0
 
 
 ## Erfahrung aus diesem Level (ohne Lieferaufträge).
 func xp() -> int:
-	return kos * 10 + style / 10 + parries * 15 + band_throws * 5 + shipped * 5
+	return kos * 10 + style / 10 + parries * 15 + band_throws * 5 + shipped * 5 + team_hits * 5
 
 
 func checksum_into(acc: PackedInt64Array) -> void:
-	acc.append_array(PackedInt64Array([kos, parries, max_combo, style, band_throws, shipped, tips]))
+	acc.append_array(PackedInt64Array([kos, parries, max_combo, style, band_throws, shipped, tips, team_hits, max_juggle]))

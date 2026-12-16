@@ -12,6 +12,8 @@ extends Resource
 ## Länge in Pixeln, mindestens eine Bildschirmbreite (640).
 @export var length: int = 640
 @export var waves: Array[WaveData] = []
+## Gegenstände, die in der Arena dieses Abschnitts herumliegen.
+@export var items: Array[ItemData] = []
 
 @export_group("Förderband")
 ## px/Tick, negativ = nach links. 0 = kein Band.
